@@ -39,7 +39,8 @@ public class FinanceService {
     public List<RevenueResponse> list(Long userId, Integer month, Integer year) {
         userService.requireAdministrator(userId);
         YearMonth period = resolveMonth(month, year);
-        return findRevenue(period.atDay(1), period.plusMonths(1).atDay(1)).stream().map(RevenueMapper::toResponse).toList();
+        /** Consulta as receitas da data inicial até o início do dia final, que é exclusivo. */
+    return findRevenue(period.atDay(1), period.plusMonths(1).atDay(1)).stream().map(RevenueMapper::toResponse).toList();
     }
 
     /** Soma os valores finais do mês e conta os registros usados no cálculo. */
@@ -77,6 +78,7 @@ public class FinanceService {
         return new DashboardResponse(adminName, cancelled, previousCancelled, records.size(), average, daily);
     }
 
+    /** Preenche o mês e o ano omitidos usando o relógio do estúdio. */
     private YearMonth resolveMonth(Integer month, Integer year) {
         YearMonth now = YearMonth.now(clock);
         return YearMonth.of(year == null ? now.getYear() : year, month == null ? now.getMonthValue() : month);
@@ -87,6 +89,7 @@ public class FinanceService {
                 start.atStartOfDay(), exclusiveEnd.atStartOfDay());
     }
 
+    /** Soma os valores finais registrados mantendo a precisão monetária. */
     private BigDecimal total(List<Revenue> records) {
         return records.stream().map(Revenue::getFinalValue).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
     }

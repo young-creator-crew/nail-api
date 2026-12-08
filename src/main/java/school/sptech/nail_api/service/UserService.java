@@ -81,7 +81,7 @@ public class UserService {
         lockActiveUser(userId).deactivate();
     }
 
-    /** Obtém o registro ativo pelo identificador informado para a operação. */
+    /** Carrega a conta indicada e aplica a mesma resposta para contas inexistentes ou desativadas. */
     UserAccount requireActive(Long userId) {
         return userRepository.findById(userId).filter(UserAccount::isActive)
                 .orElseThrow(() -> new UserNotFoundException());

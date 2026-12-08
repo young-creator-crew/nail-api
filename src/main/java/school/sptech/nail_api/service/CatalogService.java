@@ -131,7 +131,7 @@ public class CatalogService {
         }
     }
 
-    // Reconhece as assinaturas dos formatos aceitos antes de publicar o arquivo.
+    /** Identifica JPEG, PNG ou WebP pela assinatura do arquivo. */
     private String detectImageType(byte[] content) {
         if (content.length >= 3 && content[0] == (byte) 0xff
                 && content[1] == (byte) 0xd8 && content[2] == (byte) 0xff) {
@@ -148,11 +148,13 @@ public class CatalogService {
         throw new InvalidCatalogPhotoException("Upload a JPEG, PNG or WebP image.");
     }
 
+    /** Oculta serviços desativados nas consultas públicas. */
     private NailService findVisible(Long id, boolean includeInactive) {
         return nailServiceRepository.findById(id).filter(service -> includeInactive || service.isActive())
                 .orElseThrow(() -> new CatalogServiceNotFoundException("Service not found."));
     }
 
+    /** Bloqueia o registro do serviço até o fim da transação de edição. */
     private NailService lockService(Long id) {
         return nailServiceRepository.lockById(id).orElseThrow(() -> new CatalogServiceNotFoundException("Service not found."));
     }

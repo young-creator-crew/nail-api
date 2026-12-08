@@ -48,7 +48,7 @@ public class AppointmentService {
         this.clock = clock;
     }
 
-    /** Limita a consulta à conta indicada, exceto na consulta global por administrador. */
+    /** Restringe a agenda ao perfil indicado. Um administrador sem filtro de usuário consulta todos os atendimentos. */
     @Transactional(readOnly = true)
     public List<AppointmentResponse> list(Long requestedBy, Long userId, String view) {
         Long actorId = requestedBy == null ? userId : requestedBy;
@@ -69,7 +69,7 @@ public class AppointmentService {
         return results.stream().map(AppointmentMapper::toResponse).toList();
     }
 
-    /** Oferece somente horários futuros que comportam a duração da opção escolhida. */
+    /** Exclui dias passados e domingos. Oferece apenas horários futuros que comportam a duração da opção sem sobreposição. */
     @Transactional(readOnly = true)
     public AvailabilityResponse availability(Long serviceId, Long optionId, LocalDate date) {
         NailService service = nailServiceRepository.findById(serviceId).filter(NailService::isActive)
@@ -91,7 +91,7 @@ public class AppointmentService {
         return new AvailabilityResponse(times);
     }
 
-    /** Bloqueia a agenda antes de verificar sobreposição e gravar a reserva. */
+    /** Bloqueia a agenda para serializar reservas concorrentes. Guarda o nome e o preço da modalidade no momento da contratação. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentResponse create(AppointmentRequest request) {
         lockCalendar();
@@ -104,7 +104,7 @@ public class AppointmentService {
         return AppointmentMapper.toResponse(appointmentRepository.save(appointment));
     }
 
-    /** Recalcula o intervalo e preserva os valores contratados quando só se altera o horário. */
+    /** Permite remarcar uma reserva futura da própria conta. Preserva os dados contratados quando a modalidade permanece a mesma. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentResponse reschedule(Long userId, Long id, RescheduleRequest request) {
         lockCalendar();
@@ -125,7 +125,7 @@ public class AppointmentService {
         return AppointmentMapper.toResponse(appointment);
     }
 
-    /** Cancela uma reserva futura da conta informada e libera o intervalo. */
+    /** Cancela uma reserva futura da própria conta, registra o horário do cancelamento e libera o intervalo. Repetir o cancelamento mantém o resultado. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentResponse cancel(Long userId, Long id) {
         lockCalendar();
@@ -138,7 +138,7 @@ public class AppointmentService {
         return AppointmentMapper.toResponse(appointment);
     }
 
-    /** Valida a transição administrativa e gera receita apenas ao concluir. */
+    /** Valida a transição administrativa e cria a receita na mesma transação da conclusão. Repetições com o mesmo valor são aceitas. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentResponse changeStatus(Long userId, Long id, AppointmentStatusRequest request) {
         lockCalendar();
@@ -177,7 +177,7 @@ public class AppointmentService {
         return AppointmentMapper.toResponse(appointment);
     }
 
-    /** Valida o calendário, os limites do horário e a ocupação do intervalo. */
+    /** Valida o dia e o horário fixo e verifica se o intervalo se sobrepõe a outra reserva aberta. */
     private void reserve(Appointment appointment, LocalDate date, LocalTime time, long duration) {
         if (date.getDayOfWeek() == DayOfWeek.SUNDAY || !START_TIMES.contains(time)) {
             throw ApiException.badRequest("Bookings are available Monday through Saturday at 08:00, 11:00, 14:00 or 17:00.");
@@ -195,13 +195,14 @@ public class AppointmentService {
         appointment.schedule(start, end);
     }
 
+    /** Permite edição e cancelamento apenas antes do início de uma reserva aberta. */
     private void requireFutureOpen(Appointment appointment) {
         if (!OPEN_STATUSES.contains(appointment.getStatus()) || !appointment.getStartAt().isAfter(LocalDateTime.now(clock))) {
             throw new AppointmentConflictException("Only an open future appointment can be changed.");
         }
     }
 
-    /** Restringe a operação ao vínculo gravado entre a reserva e a conta indicada. */
+    /** Limita a operação à conta vinculada à reserva. */
     private Appointment findOwned(Long userId, Long id) {
         Appointment appointment = find(id);
         if (!appointment.getClient().getId().equals(userId)) {
@@ -210,20 +211,24 @@ public class AppointmentService {
         return appointment;
     }
 
+    /** Carrega a reserva pelo identificador ou informa que ela não existe. */
     private Appointment find(Long id) {
         return appointmentRepository.findById(id).orElseThrow(() -> new AppointmentNotFoundException());
     }
 
+    /** Bloqueia o serviço durante a reserva e exige que ele esteja ativo. */
     private NailService lockActiveService(Long id) {
         return nailServiceRepository.lockById(id).filter(NailService::isActive)
                 .orElseThrow(() -> new CatalogServiceNotFoundException("Active service not found."));
     }
 
+    /** Seleciona a modalidade informada ou usa a primeira opção do catálogo. */
     private ServiceOption selectOption(NailService service, Long optionId) {
         return service.getOptions().stream().filter(option -> optionId == null || optionId.equals(option.getId()))
                 .findFirst().orElseThrow(() -> ApiException.notFound("Service option not found."));
     }
 
+    /** Bloqueia a linha compartilhada pelos atendimentos para serializar alterações da agenda. */
     private void lockCalendar() {
         scheduleLockRepository.lockCalendar().orElseThrow(() -> new IllegalStateException("Calendar lock is not initialized."));
     }
