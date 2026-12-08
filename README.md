@@ -69,3 +69,53 @@ Para usar as rotas administrativas, defina também `NAIL_ADMIN_EMAIL` e, se dese
 ```
 
 Aguarde a mensagem `Started NailApiApplication`. A porta padrão é `8080`. Para encerrar, pressione `Ctrl+C` no terminal.
+
+### 5. Confira a conexão e explore as rotas
+
+Em outro terminal, consulte o catálogo. O resultado esperado para um banco recém-criado é HTTP 200 com a lista vazia `[]`.
+
+**Windows (PowerShell)**
+
+```powershell
+Invoke-RestMethod http://localhost:8080/catalog
+```
+
+**Linux ou macOS**
+
+```sh
+curl -i http://localhost:8080/catalog
+```
+
+Use o Swagger para explorar os parâmetros e executar chamadas na própria interface. [Swagger UI](http://localhost:8080/swagger-ui/index.html) · [Especificação OpenAPI](http://localhost:8080/v3/api-docs)
+
+Nas rotas que exigem `X-User-Id`, informe o identificador da conta correspondente. Para o perfil administrativo, consulte o ID no esquema `nail_api`, usando o mesmo e-mail configurado no `.env`.
+
+```sql
+SELECT id FROM users WHERE email = 'admin@exemplo.com';
+```
+
+### 6. Execute os testes
+
+Na raiz do repositório, execute a verificação do Maven.
+
+**Windows (PowerShell)**
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+**Linux ou macOS**
+
+```sh
+./mvnw clean verify
+```
+
+O comando roda os testes unitários e os de integração com H2 em memória. O JaCoCo exige pelo menos 80% de cobertura unitária de linhas e gera o relatório em `target/site/jacoco/index.html`.
+
+### Erros comuns de inicialização
+
+- **MySQL 1045 (`Access denied`)**. Confira o usuário e a senha no `.env` e as permissões da conta MySQL.
+- **Esquema ou tabelas ausentes**. Confira o esquema em `NAIL_DB_URL` e execute `create-ycc.sql` em um esquema de desenvolvimento vazio.
+- **Porta 8080 ocupada**. Libere a porta ou defina a variável de ambiente `SERVER_PORT` antes de executar o Maven Wrapper. Atualize também `NAIL_PUBLIC_URL` se precisar gerar links de fotos nessa outra porta.
+
+Para conhecer os fluxos de perfil, catálogo, agenda e financeiro, consulte o guia da API. [Contratos HTTP](HELP.md#contratos-http)
