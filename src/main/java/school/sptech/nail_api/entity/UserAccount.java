@@ -33,29 +33,46 @@ public class UserAccount {
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
+    /** Construtor usado na hidratação do JPA. */
     protected UserAccount() {}
 
-    public UserAccount(String name, String email, String phone, UserRole role) {
+    /** Inicializa todos os atributos mapeados da entidade. */
+    public UserAccount(
+            Long id,
+            String name,
+            String email,
+            String phone,
+            UserRole role,
+            boolean active) {
+        this.id = id;
         this.name = name;
         this.email = email;
         this.phone = phone;
         this.role = role;
+        this.active = active;
     }
-
-    /** Substitui os dados de contato que já foram validados no serviço. */
-    public void updateProfile(String name, String email, String phone) {
-        this.name = name;
-        this.email = email;
-        this.phone = phone;
-    }
-
-    /** Mantém a referência histórica da conta e impede novas operações com seu ID. */
-    public void deactivate() { active = false; }
 
     public Long getId() { return id; }
+
+    public void setId(Long id) { this.id = id; }
+
     public String getName() { return name; }
+
+    public void setName(String name) { this.name = name; }
+
     public String getEmail() { return email; }
+
+    public void setEmail(String email) { this.email = email; }
+
     public String getPhone() { return phone; }
+
+    public void setPhone(String phone) { this.phone = phone; }
+
     public UserRole getRole() { return role; }
+
+    public void setRole(UserRole role) { this.role = role; }
+
     public boolean isActive() { return active; }
+
+    public void setActive(boolean active) { this.active = active; }
 }

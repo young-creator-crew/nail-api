@@ -20,7 +20,7 @@ class FinanceServiceTest {
     private final UserService users = mock(UserService.class);
     private final FinanceService finance = new FinanceService(revenues, appointments, users, CLOCK);
     private final Appointment appointment = appointment(1, account(1, UserRole.CLIENT), service(2, 60), NOW);
-    private final Revenue revenue = new Revenue(appointment, NOW, new BigDecimal("91.37"));
+    private final Revenue revenue = new Revenue(null, appointment, appointment.getServiceName(), NOW, new BigDecimal("91.37"));
 
     @Test
     void listsUsingAnExclusiveEndDateAndMapsTheRevenue() {
@@ -39,7 +39,7 @@ class FinanceServiceTest {
     void summarizesUsingTheCurrentMonthAndKeepsMonetaryPrecision() {
         when(revenues.findByCompletedAtGreaterThanEqualAndCompletedAtLessThanOrderByCompletedAtDescIdDesc(
                 LocalDate.of(2030, 5, 1).atStartOfDay(), LocalDate.of(2030, 6, 1).atStartOfDay()))
-                .thenReturn(List.of(revenue, new Revenue(appointment, NOW, new BigDecimal("0.01"))));
+                .thenReturn(List.of(revenue, new Revenue(null, appointment, appointment.getServiceName(), NOW, new BigDecimal("0.01"))));
         var summary = finance.summary(9L, null, null);
         assertThat(summary.getMonth()).isEqualTo(5);
         assertThat(summary.getYear()).isEqualTo(2030);

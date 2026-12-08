@@ -10,12 +10,15 @@ public final class NailServiceMapper {
     private NailServiceMapper() {}
 
     public static void updateDetails(NailService service, ServiceRequest request) {
-        service.updateDetails(request.getServiceName().strip(), request.getServiceDescription().strip());
+        service.setName(request.getServiceName().strip());
+        service.setDescription(request.getServiceDescription().strip());
     }
 
     public static void updateOption(ServiceOption option, ServiceOptionRequest request) {
         String type = request.getOptionType() == null ? option.getType() : request.getOptionType();
-        option.update(type == null ? "APLICACAO" : type, request.getPrice(), request.getDurationMinutes());
+        option.setType(type == null ? "APLICACAO" : type);
+        option.setPrice(request.getPrice());
+        option.setDurationMinutes(request.getDurationMinutes());
     }
 
     /** Monta a lista de opções e gera a URL pública quando há foto. */
@@ -24,7 +27,7 @@ public final class NailServiceMapper {
                 .map(option -> new ServiceOptionResponse(option.getId(), option.getType(),
                         option.getPrice(), option.getDurationMinutes()))
                 .toList();
-        String photoUrl = service.hasPhoto() ? publicUrl + "/catalog/" + service.getId() + "/photo" : null;
+        String photoUrl = service.getHasPhoto() ? publicUrl + "/catalog/" + service.getId() + "/photo" : null;
         return new ServiceResponse(service.getId(), service.getName(), service.getDescription(),
                 photoUrl, service.isActive(), options, List.of());
     }

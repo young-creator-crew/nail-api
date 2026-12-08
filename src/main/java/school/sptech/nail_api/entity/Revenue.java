@@ -24,19 +24,40 @@ public class Revenue {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal finalValue;
 
+    /** Construtor usado na hidratação do JPA. */
     protected Revenue() {}
 
-    /** Registra os dados finais do atendimento no mesmo momento da conclusão. */
-    public Revenue(Appointment appointment, LocalDateTime completedAt, BigDecimal finalValue) {
+    /** Inicializa todos os atributos mapeados da entidade. */
+    public Revenue(
+            Long id,
+            Appointment appointment,
+            String serviceName,
+            LocalDateTime completedAt,
+            BigDecimal finalValue) {
+        this.id = id;
         this.appointment = appointment;
-        this.serviceName = appointment.getServiceName();
+        this.serviceName = serviceName;
         this.completedAt = completedAt;
         this.finalValue = finalValue;
     }
 
     public Long getId() { return id; }
+
+    public void setId(Long id) { this.id = id; }
+
     public Appointment getAppointment() { return appointment; }
+
+    public void setAppointment(Appointment appointment) { this.appointment = appointment; }
+
     public String getServiceName() { return serviceName; }
+
+    public void setServiceName(String serviceName) { this.serviceName = serviceName; }
+
     public LocalDateTime getCompletedAt() { return completedAt; }
+
+    public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
+
     public BigDecimal getFinalValue() { return finalValue; }
+
+    public void setFinalValue(BigDecimal finalValue) { this.finalValue = finalValue; }
 }

@@ -40,7 +40,7 @@ public class UserService {
         if (phone != null && userRepository.existsByPhone(phone)) {
             throw new UserAlreadyExistsException("Phone is already registered.");
         }
-        var user = new UserAccount(request.getName().strip(), email, phone, UserRole.CLIENT);
+        var user = new UserAccount(null, request.getName().strip(), email, phone, UserRole.CLIENT, true);
         return UserMapper.toResponse(userRepository.save(user));
     }
 
@@ -71,14 +71,16 @@ public class UserService {
                 && userRepository.existsByPhoneAndIdNot(phone, user.getId())) {
             throw new UserAlreadyExistsException("Phone is already registered.");
         }
-        user.updateProfile(name, email, phone);
+        user.setName(name);
+        user.setEmail(email);
+        user.setPhone(phone);
         return UserMapper.toResponse(user);
     }
 
     /** Aplica a desativação lógica sem remover os agendamentos existentes. */
     @Transactional
     public void deactivate(Long userId) {
-        lockActiveUser(userId).deactivate();
+        lockActiveUser(userId).setActive(false);
     }
 
     /** Carrega a conta indicada e aplica a mesma resposta para contas inexistentes ou desativadas. */

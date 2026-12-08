@@ -26,20 +26,46 @@ public class ServiceOption {
     @Column(nullable = false)
     private int displayOrder;
 
+    /** Construtor usado na hidratação do JPA. */
     protected ServiceOption() {}
 
-    public ServiceOption(NailService service) { this.service = service; }
-
-    /** Substitui os dados comerciais da modalidade preservando o ID. */
-    public void update(String type, BigDecimal price, int durationMinutes) {
+    /** Inicializa todos os atributos mapeados da entidade. */
+    public ServiceOption(
+            Long id,
+            NailService service,
+            String type,
+            BigDecimal price,
+            int durationMinutes,
+            int displayOrder) {
+        this.id = id;
+        this.service = service;
         this.type = type;
         this.price = price;
         this.durationMinutes = durationMinutes;
+        this.displayOrder = displayOrder;
     }
 
     public Long getId() { return id; }
+
+    public void setId(Long id) { this.id = id; }
+
+    public NailService getService() { return service; }
+
+    public void setService(NailService service) { this.service = service; }
+
     public String getType() { return type; }
+
+    public void setType(String type) { this.type = type; }
+
     public BigDecimal getPrice() { return price; }
+
+    public void setPrice(BigDecimal price) { this.price = price; }
+
     public int getDurationMinutes() { return durationMinutes; }
+
+    public void setDurationMinutes(int durationMinutes) { this.durationMinutes = durationMinutes; }
+
+    public int getDisplayOrder() { return displayOrder; }
+
     public void setDisplayOrder(int displayOrder) { this.displayOrder = displayOrder; }
 }

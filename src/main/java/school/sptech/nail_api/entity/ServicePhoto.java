@@ -17,15 +17,30 @@ public class ServicePhoto {
     @Lob @Column(name = "image_data", nullable = false, columnDefinition = "MEDIUMBLOB")
     private byte[] content;
 
+    /** Construtor usado na hidratação do JPA. */
     protected ServicePhoto() {}
 
-    public ServicePhoto(NailService service) { this.service = service; }
-
-    public void update(String contentType, byte[] content) {
+    /** Inicializa todos os atributos mapeados da entidade. */
+    public ServicePhoto(Long serviceId, NailService service, String contentType, byte[] content) {
+        this.serviceId = serviceId;
+        this.service = service;
         this.contentType = contentType;
         this.content = content;
     }
 
+    public Long getServiceId() { return serviceId; }
+
+    public void setServiceId(Long serviceId) { this.serviceId = serviceId; }
+
+    public NailService getService() { return service; }
+
+    public void setService(NailService service) { this.service = service; }
+
     public String getContentType() { return contentType; }
+
+    public void setContentType(String contentType) { this.contentType = contentType; }
+
     public byte[] getContent() { return content; }
+
+    public void setContent(byte[] content) { this.content = content; }
 }

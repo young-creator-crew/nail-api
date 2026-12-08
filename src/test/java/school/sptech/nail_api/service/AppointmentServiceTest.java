@@ -39,7 +39,7 @@ class AppointmentServiceTest {
 
     @BeforeEach
     void prepareRepositories() {
-        when(calendar.lockCalendar()).thenReturn(Optional.of(new ScheduleLock()));
+        when(calendar.lockCalendar()).thenReturn(Optional.of(new ScheduleLock(1)));
         when(catalog.lockById(2L)).thenReturn(Optional.of(manicure));
         when(catalog.findById(2L)).thenReturn(Optional.of(manicure));
         when(users.lockActiveUser(1L)).thenReturn(client);
@@ -77,7 +77,7 @@ class AppointmentServiceTest {
         assertThat(agenda.availability(2L, null, TODAY.plusDays(6)).getTimes()).isEmpty();
         assertThatThrownBy(() -> agenda.availability(2L, 999L, TODAY)).isInstanceOf(ApiException.class)
                 .hasMessage("Service option not found.");
-        manicure.deactivate();
+        manicure.setActive(false);
         assertThatThrownBy(() -> agenda.availability(2L, null, TODAY)).isInstanceOf(CatalogServiceNotFoundException.class)
                 .hasMessage("Active service not found.");
     }
@@ -119,7 +119,8 @@ class AppointmentServiceTest {
         var unchanged = agenda.reschedule(1L, 3L, new RescheduleRequest(null, null, TODAY, firstSlot));
         assertThat(unchanged.getPrice()).isEqualTo(PRICE);
         var other = service(6, 90);
-        other.getOptions().getFirst().update("MANUTENCAO", new BigDecimal("80.00"), 90);
+        other.getOptions().getFirst().setType("MANUTENCAO");
+        other.getOptions().getFirst().setPrice(new BigDecimal("80.00"));
         when(catalog.lockById(6L)).thenReturn(Optional.of(other));
 
         var changed = agenda.reschedule(1L, 3L, new RescheduleRequest(6L, 60L, TODAY, LocalTime.of(11, 0)));
@@ -186,7 +187,7 @@ class AppointmentServiceTest {
 
     @Test
     void failsWhenCalendarOrCompletedRevenueIsMissing() {
-        past.changeStatus(COMPLETED, NOW);
+        past.setStatus(COMPLETED);
         assertThatThrownBy(() -> agenda.changeStatus(9L, 4L, new AppointmentStatusRequest(COMPLETED, PRICE)))
                 .isInstanceOf(IllegalStateException.class).hasMessage("Completed appointment has no revenue.");
         when(calendar.lockCalendar()).thenReturn(Optional.empty());

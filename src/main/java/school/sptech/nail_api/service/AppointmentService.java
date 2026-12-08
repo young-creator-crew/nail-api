@@ -98,8 +98,8 @@ public class AppointmentService {
         UserAccount client = userService.lockActiveUser(request.getUserId());
         NailService service = lockActiveService(request.getServiceId());
         ServiceOption option = selectOption(service, request.getOptionId());
-        var appointment = new Appointment(client, LocalDateTime.now(clock));
-        appointment.selectService(service, option);
+        var appointment = new Appointment(null, client, service, null, null, LocalDateTime.now(clock),
+                null, service.getName(), option.getPrice(), SCHEDULED);
         reserve(appointment, request.getDate(), request.getTime(), option.getDurationMinutes());
         return AppointmentMapper.toResponse(appointmentRepository.save(appointment));
     }
@@ -118,7 +118,9 @@ public class AppointmentService {
         if (!serviceId.equals(currentService) || request.getOptionId() != null) {
             NailService service = lockActiveService(serviceId);
             ServiceOption option = selectOption(service, request.getOptionId());
-            appointment.selectService(service, option);
+            appointment.setService(service);
+            appointment.setServiceName(service.getName());
+            appointment.setPrice(option.getPrice());
             duration = option.getDurationMinutes();
         }
         reserve(appointment, request.getDate(), request.getTime(), duration);
@@ -133,7 +135,8 @@ public class AppointmentService {
         Appointment appointment = findOwned(userId, id);
         if (appointment.getStatus() != CANCELLED) {
             requireFutureOpen(appointment);
-            appointment.changeStatus(CANCELLED, LocalDateTime.now(clock));
+            appointment.setStatus(CANCELLED);
+            appointment.setCancelledAt(LocalDateTime.now(clock));
         }
         return AppointmentMapper.toResponse(appointment);
     }
@@ -171,9 +174,10 @@ public class AppointmentService {
         }
         if (target == COMPLETED) {
             // O bloqueio e a restrição de unicidade protegem contra conclusões simultâneas.
-            revenueRepository.save(new Revenue(appointment, now, request.getFinalValue()));
+            revenueRepository.save(new Revenue(null, appointment, appointment.getServiceName(), now, request.getFinalValue()));
         }
-        appointment.changeStatus(target, now);
+        appointment.setStatus(target);
+        appointment.setCancelledAt(target == CANCELLED ? now : null);
         return AppointmentMapper.toResponse(appointment);
     }
 
@@ -192,7 +196,8 @@ public class AppointmentService {
         if (occupied) {
             throw new AppointmentConflictException("This time overlaps an existing appointment.");
         }
-        appointment.schedule(start, end);
+        appointment.setStartAt(start);
+        appointment.setEndAt(end);
     }
 
     /** Permite edição e cancelamento apenas antes do início de uma reserva aberta. */

@@ -82,7 +82,7 @@ public class CatalogService {
     @Transactional
     public void deactivate(Long userId, Long id) {
         userService.requireAdministrator(userId);
-        lockService(id).deactivate();
+        lockService(id).setActive(false);
     }
 
     /** Grava o serviço para obter o ID usado na associação com a foto. */
@@ -103,7 +103,7 @@ public class CatalogService {
         List<ServiceOption> updated = new ArrayList<>();
         for (ServiceOptionRequest request : requests) {
             var option = request.getIdNailServiceOption() == null
-                    ? new ServiceOption(service) : existing.remove(request.getIdNailServiceOption());
+                    ? new ServiceOption(null, service, null, null, 0, updated.size()) : existing.remove(request.getIdNailServiceOption());
             if (option == null) {
                 throw ApiException.badRequest("An option ID is duplicated or does not belong to this service.");
             }
@@ -111,7 +111,7 @@ public class CatalogService {
             option.setDisplayOrder(updated.size());
             updated.add(option);
         }
-        service.replaceOptions(updated);
+        service.setOptions(updated);
     }
 
     /** Verifica o formato a partir do conteúdo e grava a foto separadamente. */
@@ -122,10 +122,11 @@ public class CatalogService {
             if (!contentType.equals(file.getContentType())) {
                 throw new InvalidCatalogPhotoException("The uploaded file does not match its declared image type.");
             }
-            ServicePhoto photo = servicePhotoRepository.findById(service.getId()).orElseGet(() -> new ServicePhoto(service));
-            photo.update(contentType, content);
+            ServicePhoto photo = servicePhotoRepository.findById(service.getId()).orElseGet(() -> new ServicePhoto(null, service, contentType, content));
+            photo.setContentType(contentType);
+            photo.setContent(content);
             servicePhotoRepository.save(photo);
-            service.markPhotoPresent();
+            service.setHasPhoto(true);
         } catch (IOException error) {
             throw new InvalidCatalogPhotoException("Unable to read the uploaded image.");
         }

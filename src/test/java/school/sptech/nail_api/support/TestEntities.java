@@ -1,6 +1,5 @@
 package school.sptech.nail_api.support;
 
-import org.springframework.test.util.ReflectionTestUtils;
 import school.sptech.nail_api.entity.*;
 
 import java.math.BigDecimal;
@@ -16,28 +15,18 @@ public final class TestEntities {
     private TestEntities() {}
 
     public static UserAccount account(long id, UserRole role) {
-        var user = new UserAccount("User " + id, "user" + id + "@example.test", null, role);
-        ReflectionTestUtils.setField(user, "id", id);
-        return user;
+        return new UserAccount(id, "User " + id, "user" + id + "@example.test", null, role, true);
     }
 
     public static NailService service(long id, int duration) {
-        var service = new NailService();
-        ReflectionTestUtils.setField(service, "id", id);
-        service.updateDetails("Manicure", "Descrição");
-        var option = new ServiceOption(service);
-        ReflectionTestUtils.setField(option, "id", id * 10);
-        option.update("APLICACAO", PRICE, duration);
-        service.replaceOptions(java.util.List.of(option));
+        var service = new NailService(id, "Manicure", "Descrição", true, false, java.util.List.of());
+        service.setOptions(java.util.List.of(new ServiceOption(id * 10, service, "APLICACAO", PRICE, duration, 0)));
         return service;
     }
 
     public static Appointment appointment(long id, UserAccount user, NailService service, LocalDateTime start) {
-        var appointment = new Appointment(user, NOW.minusHours(2));
-        ReflectionTestUtils.setField(appointment, "id", id);
         ServiceOption option = service.getOptions().getFirst();
-        appointment.selectService(service, option);
-        appointment.schedule(start, start.plusMinutes(option.getDurationMinutes()));
-        return appointment;
+        return new Appointment(id, user, service, start, start.plusMinutes(option.getDurationMinutes()),
+                NOW.minusHours(2), null, service.getName(), option.getPrice(), AppointmentStatus.SCHEDULED);
     }
 }

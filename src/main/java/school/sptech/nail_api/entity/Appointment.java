@@ -43,39 +43,70 @@ public class Appointment {
     @Column(name = "appointment_state", nullable = false, length = 16)
     private AppointmentStatus status = AppointmentStatus.SCHEDULED;
 
+    /** Construtor usado na hidratação do JPA. */
     protected Appointment() {}
 
-    public Appointment(UserAccount client, LocalDateTime createdAt) {
+    /** Inicializa todos os atributos mapeados da entidade. */
+    public Appointment(
+            Long id,
+            UserAccount client,
+            NailService service,
+            LocalDateTime startAt,
+            LocalDateTime endAt,
+            LocalDateTime createdAt,
+            LocalDateTime cancelledAt,
+            String serviceName,
+            BigDecimal price,
+            AppointmentStatus status) {
+        this.id = id;
         this.client = client;
-        this.createdAt = createdAt;
-    }
-
-    /** Registra o serviço e copia os dados que devem permanecer no histórico. */
-    public void selectService(NailService service, ServiceOption option) {
         this.service = service;
-        this.serviceName = service.getName();
-        this.price = option.getPrice();
-    }
-
-    /** Aplica o intervalo previamente validado pela agenda. */
-    public void schedule(LocalDateTime startAt, LocalDateTime endAt) {
         this.startAt = startAt;
         this.endAt = endAt;
-    }
-
-    /** Atualiza o estado e registra quando ocorreu um eventual cancelamento. */
-    public void changeStatus(AppointmentStatus status, LocalDateTime now) {
+        this.createdAt = createdAt;
+        this.cancelledAt = cancelledAt;
+        this.serviceName = serviceName;
+        this.price = price;
         this.status = status;
-        this.cancelledAt = status == AppointmentStatus.CANCELLED ? now : null;
     }
 
     public Long getId() { return id; }
+
+    public void setId(Long id) { this.id = id; }
+
     public UserAccount getClient() { return client; }
+
+    public void setClient(UserAccount client) { this.client = client; }
+
     public NailService getService() { return service; }
+
+    public void setService(NailService service) { this.service = service; }
+
     public LocalDateTime getStartAt() { return startAt; }
+
+    public void setStartAt(LocalDateTime startAt) { this.startAt = startAt; }
+
     public LocalDateTime getEndAt() { return endAt; }
+
+    public void setEndAt(LocalDateTime endAt) { this.endAt = endAt; }
+
     public LocalDateTime getCreatedAt() { return createdAt; }
+
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public LocalDateTime getCancelledAt() { return cancelledAt; }
+
+    public void setCancelledAt(LocalDateTime cancelledAt) { this.cancelledAt = cancelledAt; }
+
     public String getServiceName() { return serviceName; }
+
+    public void setServiceName(String serviceName) { this.serviceName = serviceName; }
+
     public BigDecimal getPrice() { return price; }
+
+    public void setPrice(BigDecimal price) { this.price = price; }
+
     public AppointmentStatus getStatus() { return status; }
+
+    public void setStatus(AppointmentStatus status) { this.status = status; }
 }

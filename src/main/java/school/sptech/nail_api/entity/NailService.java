@@ -25,25 +25,51 @@ public class NailService {
     @OrderBy("displayOrder")
     private List<ServiceOption> options = new ArrayList<>();
 
-    /** Atualiza os dados de apresentação do serviço. */
-    public void updateDetails(String name, String description) {
+    /** Construtor usado na hidratação do JPA. */
+    public NailService() {}
+
+    /** Inicializa todos os atributos mapeados da entidade. */
+    public NailService(
+            Long id,
+            String name,
+            String description,
+            boolean active,
+            boolean hasPhoto,
+            List<ServiceOption> options) {
+        this.id = id;
         this.name = name;
         this.description = description;
+        this.active = active;
+        this.hasPhoto = hasPhoto;
+        this.options.addAll(options);
     }
-
-    /** Aplica a lista e a ordem de modalidades recebidas pelo serviço de catálogo. */
-    public void replaceOptions(List<ServiceOption> updated) {
-        options.clear();
-        options.addAll(updated);
-    }
-
-    public void deactivate() { active = false; }
-    public void markPhotoPresent() { hasPhoto = true; }
 
     public Long getId() { return id; }
+
+    public void setId(Long id) { this.id = id; }
+
     public String getName() { return name; }
+
+    public void setName(String name) { this.name = name; }
+
     public String getDescription() { return description; }
+
+    public void setDescription(String description) { this.description = description; }
+
     public boolean isActive() { return active; }
-    public boolean hasPhoto() { return hasPhoto; }
+
+    public void setActive(boolean active) { this.active = active; }
+
+    public boolean getHasPhoto() { return hasPhoto; }
+
+    public void setHasPhoto(boolean hasPhoto) { this.hasPhoto = hasPhoto; }
+
     public List<ServiceOption> getOptions() { return List.copyOf(options); }
+
+    /** Atualiza a coleção no lugar para preservar o rastreamento de órfãos pelo JPA. */
+    public void setOptions(List<ServiceOption> options) {
+        List<ServiceOption> updated = List.copyOf(options);
+        this.options.clear();
+        this.options.addAll(updated);
+    }
 }

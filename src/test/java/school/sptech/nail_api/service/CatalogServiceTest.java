@@ -5,7 +5,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.Arguments;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.multipart.MultipartFile;
 import school.sptech.nail_api.dto.service.*;
 import school.sptech.nail_api.entity.*;
@@ -34,7 +33,7 @@ class CatalogServiceTest {
     @Test
     void listsActiveServicesAndIncludesInactiveServicesOnlyForAdministration() {
         var inactive = service(3, 30);
-        inactive.deactivate();
+        inactive.setActive(false);
         when(services.findAllByActiveTrueOrderById()).thenReturn(List.of(manicure));
         when(services.findAllByOrderById()).thenReturn(List.of(manicure, inactive));
         when(services.findById(3L)).thenReturn(Optional.of(inactive));
@@ -53,7 +52,7 @@ class CatalogServiceTest {
         when(services.saveAndFlush(any(NailService.class))).thenAnswer(call -> {
             NailService saved = call.getArgument(0);
             if (saved.getId() == null) {
-                ReflectionTestUtils.setField(saved, "id", 4L);
+                saved.setId(4L);
             }
             return saved;
         });

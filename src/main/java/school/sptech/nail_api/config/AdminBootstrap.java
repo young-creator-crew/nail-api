@@ -34,7 +34,7 @@ public class AdminBootstrap {
                 }
                 return;
             }
-            userRepository.save(new UserAccount(name.strip(), normalizedEmail, null, UserRole.ADMIN));
+            userRepository.save(new UserAccount(null, name.strip(), normalizedEmail, null, UserRole.ADMIN, true));
         };
     }
 }
