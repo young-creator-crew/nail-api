@@ -6,6 +6,9 @@ import org.springframework.http.HttpStatus;
 import school.sptech.nail_api.dto.appointment.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
+import school.sptech.nail_api.exception.AppointmentConflictException;
+import school.sptech.nail_api.exception.AppointmentNotFoundException;
+import school.sptech.nail_api.exception.CatalogServiceNotFoundException;
 import school.sptech.nail_api.repository.*;
 
 import java.math.BigDecimal;
@@ -75,7 +78,7 @@ class AppointmentServiceTest {
         assertThatThrownBy(() -> agenda.availability(2L, 999L, TODAY)).isInstanceOf(ApiException.class)
                 .hasMessage("Service option not found.");
         manicure.deactivate();
-        assertThatThrownBy(() -> agenda.availability(2L, null, TODAY)).isInstanceOf(ApiException.class)
+        assertThatThrownBy(() -> agenda.availability(2L, null, TODAY)).isInstanceOf(CatalogServiceNotFoundException.class)
                 .hasMessage("Active service not found.");
     }
 
@@ -99,13 +102,13 @@ class AppointmentServiceTest {
         when(reservations.findByStatusInAndStartAtLessThanAndEndAtGreaterThan(anySet(), any(), any()))
                 .thenReturn(List.of(future));
         assertThatThrownBy(() -> agenda.create(new AppointmentRequest(1L, 2L, null, TODAY, firstSlot)))
-                .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+                .isInstanceOfSatisfying(AppointmentConflictException.class, error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT));
         assertThatThrownBy(() -> agenda.create(new AppointmentRequest(1L, 2L, null, TODAY, LocalTime.NOON)))
                 .isInstanceOf(ApiException.class).hasMessageContaining("Monday through Saturday");
         assertThatThrownBy(() -> agenda.create(new AppointmentRequest(1L, 2L, null, TODAY.minusDays(2), firstSlot)))
                 .isInstanceOf(ApiException.class).hasMessageContaining("in the future");
         assertThatThrownBy(() -> agenda.create(new AppointmentRequest(1L, 999L, null, TODAY, firstSlot)))
-                .isInstanceOf(ApiException.class).hasMessage("Active service not found.");
+                .isInstanceOf(CatalogServiceNotFoundException.class).hasMessage("Active service not found.");
         verify(reservations, never()).save(any());
     }
 
@@ -135,9 +138,9 @@ class AppointmentServiceTest {
         assertThatThrownBy(() -> agenda.cancel(1L, 4L))
                 .isInstanceOf(ApiException.class).hasMessageContaining("open future");
         assertThatThrownBy(() -> agenda.cancel(2L, 3L))
-                .isInstanceOf(ApiException.class).hasMessage("Appointment not found.");
+                .isInstanceOf(AppointmentNotFoundException.class).hasMessage("Appointment not found.");
         assertThatThrownBy(() -> agenda.cancel(1L, 999L))
-                .isInstanceOf(ApiException.class).hasMessage("Appointment not found.");
+                .isInstanceOf(AppointmentNotFoundException.class).hasMessage("Appointment not found.");
         verifyNoInteractions(revenues);
     }
 

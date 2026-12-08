@@ -17,6 +17,7 @@ import java.util.List;
 /** Converte falhas de negócio e validação para o formato adotado pela API. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    /** Aplica o status das exceções de negócio, inclusive as especializadas. */
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorResponse> handleBusinessError(ApiException error) {
         return response(error.getStatus(), error.getMessage());

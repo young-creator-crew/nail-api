@@ -10,6 +10,8 @@ import org.springframework.web.multipart.MultipartFile;
 import school.sptech.nail_api.dto.service.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
+import school.sptech.nail_api.exception.CatalogServiceNotFoundException;
+import school.sptech.nail_api.exception.InvalidCatalogPhotoException;
 import school.sptech.nail_api.repository.*;
 
 import java.io.IOException;
@@ -42,8 +44,8 @@ class CatalogServiceTest {
         assertThat(catalog.listAll(9L)).extracting(ServiceResponse::isActive).containsExactly(true, false);
         verify(users).requireAdministrator(9L);
         assertThat(catalog.get(3L, 9L).isActive()).isFalse();
-        assertThatThrownBy(() -> catalog.get(3L, null)).isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> catalog.get(999L, 9L)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> catalog.get(3L, null)).isInstanceOf(CatalogServiceNotFoundException.class);
+        assertThatThrownBy(() -> catalog.get(999L, 9L)).isInstanceOf(CatalogServiceNotFoundException.class);
     }
 
     @Test
@@ -72,7 +74,7 @@ class CatalogServiceTest {
                 .isEqualTo("MANUTENCAO");
         catalog.deactivate(9L, 2L);
         assertThat(manicure.isActive()).isFalse();
-        assertThatThrownBy(() -> catalog.deactivate(9L, 999L)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> catalog.deactivate(9L, 999L)).isInstanceOf(CatalogServiceNotFoundException.class);
         assertThatThrownBy(() -> catalog.update(9L, 2L, request(900L, null), null)).isInstanceOf(ApiException.class)
                 .hasMessageContaining("option ID");
     }
@@ -103,14 +105,14 @@ class CatalogServiceTest {
         assertThatThrownBy(() -> catalog.getPhoto(2L, null)).isInstanceOf(ApiException.class).hasMessage("Service photo not found.");
         assertThatThrownBy(() -> catalog.update(9L, 2L, request(20L, null),
                 new MockMultipartFile("foto", "bad", "image/jpeg", new byte[]{1, 2})))
-                .isInstanceOf(ApiException.class).hasMessage("Upload a JPEG, PNG or WebP image.");
+                .isInstanceOf(InvalidCatalogPhotoException.class).hasMessage("Upload a JPEG, PNG or WebP image.");
         assertThatThrownBy(() -> catalog.update(9L, 2L, request(20L, null),
                 new MockMultipartFile("foto", "bad", "image/png", new byte[]{(byte) 255, (byte) 216, (byte) 255})))
-                .isInstanceOf(ApiException.class).hasMessageContaining("declared image type");
+                .isInstanceOf(InvalidCatalogPhotoException.class).hasMessageContaining("declared image type");
         var unreadable = mock(MultipartFile.class);
         when(unreadable.getBytes()).thenThrow(new IOException("unreadable"));
         assertThatThrownBy(() -> catalog.update(9L, 2L, request(20L, null), unreadable))
-                .isInstanceOf(ApiException.class).hasMessage("Unable to read the uploaded image.");
+                .isInstanceOf(InvalidCatalogPhotoException.class).hasMessage("Unable to read the uploaded image.");
         verify(photos, never()).save(any());
     }
 

@@ -7,6 +7,9 @@ import org.springframework.transaction.annotation.Transactional;
 import school.sptech.nail_api.dto.appointment.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
+import school.sptech.nail_api.exception.AppointmentConflictException;
+import school.sptech.nail_api.exception.AppointmentNotFoundException;
+import school.sptech.nail_api.exception.CatalogServiceNotFoundException;
 import school.sptech.nail_api.mapper.AppointmentMapper;
 import school.sptech.nail_api.repository.*;
 
@@ -70,7 +73,7 @@ public class AppointmentService {
     @Transactional(readOnly = true)
     public AvailabilityResponse availability(Long serviceId, Long optionId, LocalDate date) {
         NailService service = nailServiceRepository.findById(serviceId).filter(NailService::isActive)
-                .orElseThrow(() -> ApiException.notFound("Active service not found."));
+                .orElseThrow(() -> new CatalogServiceNotFoundException("Active service not found."));
         ServiceOption option = selectOption(service, optionId);
         LocalDateTime now = LocalDateTime.now(clock);
         if (date.getDayOfWeek() == DayOfWeek.SUNDAY || date.isBefore(now.toLocalDate())) {
@@ -155,16 +158,16 @@ public class AppointmentService {
                 Revenue revenue = revenueRepository.findByAppointmentId(id)
                         .orElseThrow(() -> new IllegalStateException("Completed appointment has no revenue."));
                 if (revenue.getFinalValue().compareTo(request.getFinalValue()) != 0) {
-                    throw ApiException.conflict("An existing revenue cannot be changed.");
+                    throw new AppointmentConflictException("An existing revenue cannot be changed.");
                 }
             }
             return AppointmentMapper.toResponse(appointment);
         }
         if (!OPEN_STATUSES.contains(current)) {
-            throw ApiException.conflict("A closed appointment cannot change status.");
+            throw new AppointmentConflictException("A closed appointment cannot change status.");
         }
         if ((target == COMPLETED || target == NO_SHOW) && appointment.getStartAt().isAfter(now)) {
-            throw ApiException.conflict("The appointment has not started yet.");
+            throw new AppointmentConflictException("The appointment has not started yet.");
         }
         if (target == COMPLETED) {
             // O bloqueio e a restrição de unicidade protegem contra conclusões simultâneas.
@@ -187,14 +190,14 @@ public class AppointmentService {
         boolean occupied = appointmentRepository.findByStatusInAndStartAtLessThanAndEndAtGreaterThan(OPEN_STATUSES, end, start)
                 .stream().anyMatch(item -> !item.getId().equals(appointment.getId()));
         if (occupied) {
-            throw ApiException.conflict("This time overlaps an existing appointment.");
+            throw new AppointmentConflictException("This time overlaps an existing appointment.");
         }
         appointment.schedule(start, end);
     }
 
     private void requireFutureOpen(Appointment appointment) {
         if (!OPEN_STATUSES.contains(appointment.getStatus()) || !appointment.getStartAt().isAfter(LocalDateTime.now(clock))) {
-            throw ApiException.conflict("Only an open future appointment can be changed.");
+            throw new AppointmentConflictException("Only an open future appointment can be changed.");
         }
     }
 
@@ -202,18 +205,18 @@ public class AppointmentService {
     private Appointment findOwned(Long userId, Long id) {
         Appointment appointment = find(id);
         if (!appointment.getClient().getId().equals(userId)) {
-            throw ApiException.notFound("Appointment not found.");
+            throw new AppointmentNotFoundException();
         }
         return appointment;
     }
 
     private Appointment find(Long id) {
-        return appointmentRepository.findById(id).orElseThrow(() -> ApiException.notFound("Appointment not found."));
+        return appointmentRepository.findById(id).orElseThrow(() -> new AppointmentNotFoundException());
     }
 
     private NailService lockActiveService(Long id) {
         return nailServiceRepository.lockById(id).filter(NailService::isActive)
-                .orElseThrow(() -> ApiException.notFound("Active service not found."));
+                .orElseThrow(() -> new CatalogServiceNotFoundException("Active service not found."));
     }
 
     private ServiceOption selectOption(NailService service, Long optionId) {

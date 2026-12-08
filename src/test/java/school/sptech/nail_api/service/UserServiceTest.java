@@ -5,6 +5,8 @@ import org.springframework.http.HttpStatus;
 import school.sptech.nail_api.dto.user.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
+import school.sptech.nail_api.exception.UserAlreadyExistsException;
+import school.sptech.nail_api.exception.UserNotFoundException;
 import school.sptech.nail_api.repository.UserRepository;
 
 import java.util.Optional;
@@ -34,9 +36,9 @@ class UserServiceTest {
         when(repository.existsByEmail("used@example.test")).thenReturn(true);
         when(repository.existsByPhone("+5511999990000")).thenReturn(true);
         assertThatThrownBy(() -> service.register(new RegisterRequest("Maria", "used@example.test", null)))
-                .isInstanceOf(ApiException.class).hasMessage("Email is already registered.");
+                .isInstanceOf(UserAlreadyExistsException.class).hasMessage("Email is already registered.");
         assertThatThrownBy(() -> service.register(new RegisterRequest("Maria", "new@example.test", "+5511999990000")))
-                .isInstanceOf(ApiException.class).hasMessage("Phone is already registered.");
+                .isInstanceOf(UserAlreadyExistsException.class).hasMessage("Phone is already registered.");
         assertThatThrownBy(() -> service.register(new RegisterRequest("Maria", "new@example.test", "abc")))
                 .isInstanceOf(ApiException.class).hasMessageStartingWith("Invalid phone");
         verify(repository, never()).save(any());
@@ -56,8 +58,8 @@ class UserServiceTest {
         assertThat(service.update(1L, new ProfileUpdateRequest(null, null, "")).getPhone()).isNull();
         service.deactivate(1L);
         assertThat(user.isActive()).isFalse();
-        assertThatThrownBy(() -> service.profile(1L)).isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> service.deactivate(1L)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.profile(1L)).isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> service.deactivate(1L)).isInstanceOf(UserNotFoundException.class);
     }
 
     @Test
@@ -72,9 +74,9 @@ class UserServiceTest {
         assertThatThrownBy(() -> service.update(1L, new ProfileUpdateRequest(null, " ", null)))
                 .isInstanceOf(ApiException.class).hasMessageContaining("cannot be blank");
         assertThatThrownBy(() -> service.update(1L, new ProfileUpdateRequest(null, "used@example.test", null)))
-                .isInstanceOf(ApiException.class).hasMessage("Email is already registered.");
+                .isInstanceOf(UserAlreadyExistsException.class).hasMessage("Email is already registered.");
         assertThatThrownBy(() -> service.update(1L, new ProfileUpdateRequest(null, null, "+5511999990000")))
-                .isInstanceOf(ApiException.class).hasMessage("Phone is already registered.");
+                .isInstanceOf(UserAlreadyExistsException.class).hasMessage("Phone is already registered.");
         assertThat(user.getEmail()).isEqualTo("user1@example.test");
     }
 

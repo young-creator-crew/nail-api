@@ -5,6 +5,8 @@ import org.springframework.transaction.annotation.Transactional;
 import school.sptech.nail_api.dto.user.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
+import school.sptech.nail_api.exception.UserAlreadyExistsException;
+import school.sptech.nail_api.exception.UserNotFoundException;
 import school.sptech.nail_api.mapper.UserMapper;
 import school.sptech.nail_api.repository.UserRepository;
 
@@ -28,10 +30,10 @@ public class UserService {
         String email = normalizeEmail(request.getEmail());
         String phone = normalizePhone(request.getPhone());
         if (userRepository.existsByEmail(email)) {
-            throw ApiException.conflict("Email is already registered.");
+            throw new UserAlreadyExistsException("Email is already registered.");
         }
         if (phone != null && userRepository.existsByPhone(phone)) {
-            throw ApiException.conflict("Phone is already registered.");
+            throw new UserAlreadyExistsException("Phone is already registered.");
         }
         var user = new UserAccount(request.getName().strip(), email, phone, UserRole.CLIENT);
         return UserMapper.toResponse(userRepository.save(user));
@@ -55,10 +57,10 @@ public class UserService {
             throw ApiException.badRequest("Name and email cannot be blank.");
         }
         if (!email.equals(user.getEmail()) && userRepository.existsByEmailAndIdNot(email, user.getId())) {
-            throw ApiException.conflict("Email is already registered.");
+            throw new UserAlreadyExistsException("Email is already registered.");
         }
         if (phone != null && !Objects.equals(phone, user.getPhone()) && userRepository.existsByPhoneAndIdNot(phone, user.getId())) {
-            throw ApiException.conflict("Phone is already registered.");
+            throw new UserAlreadyExistsException("Phone is already registered.");
         }
         user.updateProfile(name, email, phone);
         return UserMapper.toResponse(user);
@@ -73,7 +75,7 @@ public class UserService {
     /** Obtém o registro ativo pelo identificador informado para a operação. */
     UserAccount requireActive(Long userId) {
         return userRepository.findById(userId).filter(UserAccount::isActive)
-                .orElseThrow(() -> ApiException.notFound("Active user not found."));
+                .orElseThrow(() -> new UserNotFoundException());
     }
 
     /** Verifica se o identificador opcional corresponde a um administrador ativo. */
@@ -94,7 +96,7 @@ public class UserService {
     /** Bloqueia a conta para evitar que duas operações de escrita se sobreponham. */
     UserAccount lockActiveUser(Long userId) {
         return userRepository.lockById(userId).filter(UserAccount::isActive)
-                .orElseThrow(() -> ApiException.notFound("Active user not found."));
+                .orElseThrow(() -> new UserNotFoundException());
     }
 
     /** Compara e-mails sem distinguir letras maiúsculas de minúsculas. */

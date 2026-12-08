@@ -20,7 +20,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void returnsBusinessStatusAndMessage() {
-        var response = handler.handleBusinessError(ApiException.conflict("The record already exists."));
+        var response = handler.handleBusinessError(new UserAlreadyExistsException("The record already exists."));
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody().getMessage()).isEqualTo("The record already exists.");
         assertThat(response.getBody().getDetails()).isEmpty();

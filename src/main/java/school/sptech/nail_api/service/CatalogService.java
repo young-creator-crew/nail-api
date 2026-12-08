@@ -8,6 +8,8 @@ import org.springframework.web.multipart.MultipartFile;
 import school.sptech.nail_api.dto.service.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
+import school.sptech.nail_api.exception.CatalogServiceNotFoundException;
+import school.sptech.nail_api.exception.InvalidCatalogPhotoException;
 import school.sptech.nail_api.mapper.NailServiceMapper;
 import school.sptech.nail_api.repository.*;
 
@@ -118,14 +120,14 @@ public class CatalogService {
             byte[] content = file.getBytes();
             String contentType = detectImageType(content);
             if (!contentType.equals(file.getContentType())) {
-                throw ApiException.badRequest("The uploaded file does not match its declared image type.");
+                throw new InvalidCatalogPhotoException("The uploaded file does not match its declared image type.");
             }
             ServicePhoto photo = servicePhotoRepository.findById(service.getId()).orElseGet(() -> new ServicePhoto(service));
             photo.update(contentType, content);
             servicePhotoRepository.save(photo);
             service.markPhotoPresent();
         } catch (IOException error) {
-            throw ApiException.badRequest("Unable to read the uploaded image.");
+            throw new InvalidCatalogPhotoException("Unable to read the uploaded image.");
         }
     }
 
@@ -143,15 +145,15 @@ public class CatalogService {
                 && "WEBP".equals(new String(content, 8, 4, StandardCharsets.US_ASCII))) {
             return "image/webp";
         }
-        throw ApiException.badRequest("Upload a JPEG, PNG or WebP image.");
+        throw new InvalidCatalogPhotoException("Upload a JPEG, PNG or WebP image.");
     }
 
     private NailService findVisible(Long id, boolean includeInactive) {
         return nailServiceRepository.findById(id).filter(service -> includeInactive || service.isActive())
-                .orElseThrow(() -> ApiException.notFound("Service not found."));
+                .orElseThrow(() -> new CatalogServiceNotFoundException("Service not found."));
     }
 
     private NailService lockService(Long id) {
-        return nailServiceRepository.lockById(id).orElseThrow(() -> ApiException.notFound("Service not found."));
+        return nailServiceRepository.lockById(id).orElseThrow(() -> new CatalogServiceNotFoundException("Service not found."));
     }
 }
