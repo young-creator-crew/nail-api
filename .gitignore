@@ -1,0 +1,32 @@
+# Credenciais e configurações locais. O modelo pode ser versionado.
+/.env
+/.env.*
+!/.env.example
+
+# Artefatos do Maven, relatórios de teste e binário baixado pelo Wrapper.
+/target/
+/.mvn/wrapper/maven-wrapper.jar
+
+# Estado do Eclipse e do Spring Tool Suite.
+/.apt_generated/
+/.classpath
+/.factorypath
+/.project
+/.settings/
+/.springBeans
+/.sts4-cache/
+
+# Configurações do IntelliJ IDEA e do VS Code específicas da máquina.
+/.idea/
+*.iws
+*.iml
+*.ipr
+/.vscode/
+
+# Estado e saídas locais do NetBeans.
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+/build/
