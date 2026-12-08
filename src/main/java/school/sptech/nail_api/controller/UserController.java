@@ -18,9 +18,9 @@ import school.sptech.nail_api.service.UserService;
 @Tag(name = "Usuários", description = "Cadastro, consulta, edição e desativação de perfis.")
 public class UserController {
     /** Serviço responsável pela validação de dados e persistência das contas. */
-    private final UserService users;
+    private final UserService userService;
 
-    public UserController(UserService users) { this.users = users; }
+    public UserController(UserService userService) { this.userService = userService; }
 
     /** Retorna os dados da nova conta de cliente com status de criação. */
     @Operation(summary = "Cadastrar cliente")
@@ -28,7 +28,7 @@ public class UserController {
     @ApiResponse(responseCode = "409", description = "E-mail ou telefone já cadastrado.")
     @PostMapping
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(users.register(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(userService.register(request));
     }
 
     /** Consulta a conta indicada no cabeçalho, mantendo o caminho do perfil. */
@@ -36,7 +36,7 @@ public class UserController {
     @GetMapping("/me")
     public ResponseEntity<UserResponse> get(
             @Parameter(description = "Identificador da conta consultada.") @RequestHeader("X-User-Id") @Positive Long userId) {
-        return ResponseEntity.ok(users.profile(userId));
+        return ResponseEntity.ok(userService.profile(userId));
     }
 
     /** Devolve a representação do perfil com as mudanças aplicadas. */
@@ -47,7 +47,7 @@ public class UserController {
     public ResponseEntity<UserResponse> update(
             @Parameter(description = "Identificador da conta editada.") @RequestHeader("X-User-Id") @Positive Long userId,
             @Valid @RequestBody ProfileUpdateRequest request) {
-        return ResponseEntity.ok(users.update(userId, request));
+        return ResponseEntity.ok(userService.update(userId, request));
     }
 
     /** Desativa a conta e confirma a operação sem corpo de resposta. */
@@ -56,7 +56,7 @@ public class UserController {
     @DeleteMapping("/me")
     public ResponseEntity<Void> deactivate(
             @Parameter(description = "Identificador da conta desativada.") @RequestHeader("X-User-Id") @Positive Long userId) {
-        users.deactivate(userId);
+        userService.deactivate(userId);
         return ResponseEntity.noContent().build();
     }
 }

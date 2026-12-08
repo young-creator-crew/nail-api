@@ -25,9 +25,9 @@ import java.util.List;
 @Tag(name = "Agendamentos", description = "Disponibilidade, reservas e administração de atendimentos.")
 public class AppointmentController {
     /** Aplica as regras de intervalo, propriedade e mudança de estado das reservas. */
-    private final AppointmentService appointments;
+    private final AppointmentService appointmentService;
 
-    public AppointmentController(AppointmentService appointments) { this.appointments = appointments; }
+    public AppointmentController(AppointmentService appointmentService) { this.appointmentService = appointmentService; }
 
     /** Separa a agenda individual da consulta global pelo perfil indicado. */
     @Operation(summary = "Listar reservas e histórico",
@@ -41,7 +41,7 @@ public class AppointmentController {
             @Parameter(description = "Próximos atendimentos ou histórico.",
                     schema = @Schema(allowableValues = {"upcoming", "history"}))
             @RequestParam(defaultValue = "upcoming") @Pattern(regexp = "upcoming|history") String view) {
-        return ResponseEntity.ok(appointments.list(requestedBy, userId, view));
+        return ResponseEntity.ok(appointmentService.list(requestedBy, userId, view));
     }
 
     /** Retorna a lista de inícios disponíveis para a duração do serviço escolhido. */
@@ -50,7 +50,7 @@ public class AppointmentController {
     public ResponseEntity<AvailabilityResponse> availability(@RequestParam @Positive Long serviceId,
             @RequestParam(required = false) @Positive Long optionId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return ResponseEntity.ok(appointments.availability(serviceId, optionId, date));
+        return ResponseEntity.ok(appointmentService.availability(serviceId, optionId, date));
     }
 
     /** Associa a reserva à conta do DTO e devolve o resultado com status 201. */
@@ -59,7 +59,7 @@ public class AppointmentController {
     @ApiResponse(responseCode = "409", description = "Horário sobreposto a outra reserva.")
     @PostMapping
     public ResponseEntity<AppointmentResponse> create(@Valid @RequestBody AppointmentRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(appointments.create(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.create(request));
     }
 
     /** Altera o intervalo de uma reserva vinculada à conta informada. */
@@ -68,7 +68,7 @@ public class AppointmentController {
     @PatchMapping("/{id}/reschedule")
     public ResponseEntity<AppointmentResponse> reschedule(@RequestHeader("X-User-Id") @Positive Long userId,
             @PathVariable @Positive Long id, @Valid @RequestBody RescheduleRequest request) {
-        return ResponseEntity.ok(appointments.reschedule(userId, id, request));
+        return ResponseEntity.ok(appointmentService.reschedule(userId, id, request));
     }
 
     /** Retorna o agendamento com o estado de cancelamento aplicado. */
@@ -76,7 +76,7 @@ public class AppointmentController {
     @PatchMapping("/{id}/cancel")
     public ResponseEntity<AppointmentResponse> cancel(@RequestHeader("X-User-Id") @Positive Long userId,
                                                       @PathVariable @Positive Long id) {
-        return ResponseEntity.ok(appointments.cancel(userId, id));
+        return ResponseEntity.ok(appointmentService.cancel(userId, id));
     }
 
     /** Encaminha a mudança de estado, incluindo o valor final quando aplicável. */
@@ -87,6 +87,6 @@ public class AppointmentController {
     @PatchMapping("/{id}/status")
     public ResponseEntity<AppointmentResponse> changeStatus(@RequestHeader("X-User-Id") @Positive Long userId,
             @PathVariable @Positive Long id, @Valid @RequestBody AppointmentStatusRequest request) {
-        return ResponseEntity.ok(appointments.changeStatus(userId, id, request));
+        return ResponseEntity.ok(appointmentService.changeStatus(userId, id, request));
     }
 }

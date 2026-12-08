@@ -10,7 +10,6 @@ import org.springframework.web.multipart.MultipartFile;
 import school.sptech.nail_api.dto.service.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
-import school.sptech.nail_api.mapper.NailServiceMapper;
 import school.sptech.nail_api.repository.*;
 
 import java.io.IOException;
@@ -27,7 +26,7 @@ class CatalogServiceTest {
     private final NailServiceRepository services = mock(NailServiceRepository.class);
     private final ServicePhotoRepository photos = mock(ServicePhotoRepository.class);
     private final UserService users = mock(UserService.class);
-    private final CatalogService catalog = new CatalogService(services, photos, new NailServiceMapper("http://localhost:8080/"), users);
+    private final CatalogService catalog = new CatalogService(services, photos, users, "http://localhost:8080/");
     private final NailService manicure = service(2, 60);
 
     @Test

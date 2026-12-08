@@ -1,5 +1,6 @@
 package school.sptech.nail_api.service;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -18,78 +19,79 @@ import java.util.*;
 @Service
 public class CatalogService {
     /** Dá acesso aos registros e mantém o bloqueio durante alterações. */
-    private final NailServiceRepository services;
+    private final NailServiceRepository nailServiceRepository;
     /** Lê ou grava a imagem separadamente do catálogo. */
-    private final ServicePhotoRepository photos;
-    private final NailServiceMapper mapper;
+    private final ServicePhotoRepository servicePhotoRepository;
     /** Consulta o tipo de perfil informado para as operações administrativas. */
-    private final UserService users;
+    private final UserService userService;
+    private final String publicUrl;
 
-    public CatalogService(NailServiceRepository services, ServicePhotoRepository photos, NailServiceMapper mapper,
-                          UserService users) {
-        this.services = services;
-        this.photos = photos;
-        this.mapper = mapper;
-        this.users = users;
+    public CatalogService(NailServiceRepository nailServiceRepository, ServicePhotoRepository servicePhotoRepository,
+                          UserService userService, @Value("${nail.public-url}") String publicUrl) {
+        this.nailServiceRepository = nailServiceRepository;
+        this.servicePhotoRepository = servicePhotoRepository;
+        this.userService = userService;
+        this.publicUrl = publicUrl.replaceFirst("/+$", "");
     }
 
     /** Lista apenas os serviços disponíveis para novas reservas. */
     @Transactional(readOnly = true)
     public List<ServiceResponse> listActive() {
-        return services.findAllByActiveTrueOrderById().stream().map(mapper::toResponse).toList();
+        return nailServiceRepository.findAllByActiveTrueOrderById().stream()
+                .map(service -> NailServiceMapper.toResponse(service, publicUrl)).toList();
     }
 
     /** Lista todos os serviços para o perfil administrativo informado. */
     @Transactional(readOnly = true)
     public List<ServiceResponse> listAll(Long userId) {
-        users.requireAdministrator(userId);
-        return services.findAllByOrderById().stream().map(mapper::toResponse).toList();
+        userService.requireAdministrator(userId);
+        return nailServiceRepository.findAllByOrderById().stream().map(service -> NailServiceMapper.toResponse(service, publicUrl)).toList();
     }
 
     /** Inclui serviços inativos somente quando o perfil informado é administrativo. */
     @Transactional(readOnly = true)
     public ServiceResponse get(Long id, Long userId) {
-        return mapper.toResponse(findVisible(id, users.isAdministrator(userId)));
+        return NailServiceMapper.toResponse(findVisible(id, userService.isAdministrator(userId)), publicUrl);
     }
 
     /** Converte o registro JPA da imagem em um DTO antes de sair do serviço. */
     @Transactional(readOnly = true)
     public ServicePhotoResponse getPhoto(Long id, Long userId) {
-        findVisible(id, users.isAdministrator(userId));
-        return photos.findById(id).map(mapper::toPhotoResponse)
+        findVisible(id, userService.isAdministrator(userId));
+        return servicePhotoRepository.findById(id).map(NailServiceMapper::toPhotoResponse)
                 .orElseThrow(() -> ApiException.notFound("Service photo not found."));
     }
 
     /** Cadastra o serviço e a imagem opcional na mesma transação. */
     @Transactional
     public ServiceResponse create(Long userId, ServiceRequest request, MultipartFile file) {
-        users.requireAdministrator(userId);
+        userService.requireAdministrator(userId);
         return save(new NailService(), request, file);
     }
 
     /** Bloqueia o registro enquanto aplica as alterações de catálogo. */
     @Transactional
     public ServiceResponse update(Long userId, Long id, ServiceRequest request, MultipartFile file) {
-        users.requireAdministrator(userId);
+        userService.requireAdministrator(userId);
         return save(lockService(id), request, file);
     }
 
     /** Retira o serviço do catálogo público e mantém o histórico de reservas. */
     @Transactional
     public void deactivate(Long userId, Long id) {
-        users.requireAdministrator(userId);
+        userService.requireAdministrator(userId);
         lockService(id).deactivate();
     }
 
     /** Grava o serviço para obter o ID usado na associação com a foto. */
     private ServiceResponse save(NailService service, ServiceRequest request, MultipartFile file) {
-        mapper.updateDetails(service, request);
+        NailServiceMapper.updateDetails(service, request);
         updateOptions(service, request.getOptions());
-        services.saveAndFlush(service);
+        nailServiceRepository.saveAndFlush(service);
         if (file != null) {
             savePhoto(service, file);
         }
-        return mapper.toResponse(service);
+        return NailServiceMapper.toResponse(service, publicUrl);
     }
 
     /** Preserva o ID das opções existentes e substitui a ordem pelo formulário recebido. */
@@ -103,7 +105,7 @@ public class CatalogService {
             if (option == null) {
                 throw ApiException.badRequest("An option ID is duplicated or does not belong to this service.");
             }
-            mapper.updateOption(option, request);
+            NailServiceMapper.updateOption(option, request);
             option.setDisplayOrder(updated.size());
             updated.add(option);
         }
@@ -118,9 +120,9 @@ public class CatalogService {
             if (!contentType.equals(file.getContentType())) {
                 throw ApiException.badRequest("The uploaded file does not match its declared image type.");
             }
-            ServicePhoto photo = photos.findById(service.getId()).orElseGet(() -> new ServicePhoto(service));
+            ServicePhoto photo = servicePhotoRepository.findById(service.getId()).orElseGet(() -> new ServicePhoto(service));
             photo.update(contentType, content);
-            photos.save(photo);
+            servicePhotoRepository.save(photo);
             service.markPhotoPresent();
         } catch (IOException error) {
             throw ApiException.badRequest("Unable to read the uploaded image.");
@@ -145,11 +147,11 @@ public class CatalogService {
     }
 
     private NailService findVisible(Long id, boolean includeInactive) {
-        return services.findById(id).filter(service -> includeInactive || service.isActive())
+        return nailServiceRepository.findById(id).filter(service -> includeInactive || service.isActive())
                 .orElseThrow(() -> ApiException.notFound("Service not found."));
     }
 
     private NailService lockService(Long id) {
-        return services.lockById(id).orElseThrow(() -> ApiException.notFound("Service not found."));
+        return nailServiceRepository.lockById(id).orElseThrow(() -> ApiException.notFound("Service not found."));
     }
 }

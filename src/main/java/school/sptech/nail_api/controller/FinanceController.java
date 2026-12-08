@@ -20,9 +20,9 @@ import java.util.List;
 @ApiResponse(responseCode = "403", description = "Perfil administrativo obrigatório.")
 public class FinanceController {
     /** Consulta as receitas e calcula os totais sobre o mesmo período. */
-    private final FinanceService finance;
+    private final FinanceService financeService;
 
-    public FinanceController(FinanceService finance) { this.finance = finance; }
+    public FinanceController(FinanceService financeService) { this.financeService = financeService; }
 
     /** Devolve cada receita que pertence ao mês selecionado. */
     @Operation(summary = "Listar receitas por mês e ano")
@@ -33,7 +33,7 @@ public class FinanceController {
             @RequestParam(required = false) @Min(1) @Max(12) Integer month,
             @Parameter(description = "Ano de conclusão. O padrão é o ano atual.")
             @RequestParam(required = false) @Min(1000) @Max(9998) Integer year) {
-        return ResponseEntity.ok(finance.list(userId, month, year));
+        return ResponseEntity.ok(financeService.list(userId, month, year));
     }
 
     /** Devolve a soma dos valores finais e a quantidade de atendimentos concluídos. */
@@ -45,6 +45,6 @@ public class FinanceController {
             @RequestParam(required = false) @Min(1) @Max(12) Integer month,
             @Parameter(description = "Ano de conclusão. O padrão é o ano atual.")
             @RequestParam(required = false) @Min(1000) @Max(9998) Integer year) {
-        return ResponseEntity.ok(finance.summary(userId, month, year));
+        return ResponseEntity.ok(financeService.summary(userId, month, year));
     }
 }

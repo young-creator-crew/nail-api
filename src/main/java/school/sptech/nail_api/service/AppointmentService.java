@@ -24,26 +24,24 @@ public class AppointmentService {
     /** Estados que mantêm o horário ocupado e permitem remarcação futura. */
     private static final Set<AppointmentStatus> OPEN_STATUSES = Set.of(SCHEDULED, CONFIRMED);
 
-    private final AppointmentRepository appointments;
+    private final AppointmentRepository appointmentRepository;
     /** Linha única que serializa escritas na agenda entre processos. */
-    private final ScheduleLockRepository calendar;
-    private final NailServiceRepository services;
-    private final UserService users;
+    private final ScheduleLockRepository scheduleLockRepository;
+    private final NailServiceRepository nailServiceRepository;
+    private final UserService userService;
     /** Receitas registradas na mesma transação que conclui o atendimento. */
-    private final RevenueRepository revenues;
-    private final AppointmentMapper mapper;
+    private final RevenueRepository revenueRepository;
     /** Relógio usado para separar agenda futura, histórico e conclusão. */
     private final Clock clock;
 
-    public AppointmentService(AppointmentRepository appointments, ScheduleLockRepository calendar,
-                              NailServiceRepository services, UserService users, RevenueRepository revenues,
-                              AppointmentMapper mapper, Clock clock) {
-        this.appointments = appointments;
-        this.calendar = calendar;
-        this.services = services;
-        this.users = users;
-        this.revenues = revenues;
-        this.mapper = mapper;
+    public AppointmentService(AppointmentRepository appointmentRepository, ScheduleLockRepository scheduleLockRepository,
+                              NailServiceRepository nailServiceRepository, UserService userService, RevenueRepository revenueRepository,
+                              Clock clock) {
+        this.appointmentRepository = appointmentRepository;
+        this.scheduleLockRepository = scheduleLockRepository;
+        this.nailServiceRepository = nailServiceRepository;
+        this.userService = userService;
+        this.revenueRepository = revenueRepository;
         this.clock = clock;
     }
 
@@ -57,28 +55,28 @@ public class AppointmentService {
         if (userId != null && !userId.equals(actorId)) {
             throw ApiException.forbidden("The requested user does not match X-User-Id.");
         }
-        UserAccount actor = users.requireActive(actorId);
+        UserAccount actor = userService.requireActive(actorId);
         Long filter = actor.getRole() == UserRole.ADMIN && userId == null ? null : actorId;
         LocalDateTime now = LocalDateTime.now(clock);
         var results = switch (view) {
-            case "upcoming" -> appointments.findUpcoming(filter, now, OPEN_STATUSES);
-            case "history" -> appointments.findHistory(filter, now, OPEN_STATUSES);
+            case "upcoming" -> appointmentRepository.findUpcoming(filter, now, OPEN_STATUSES);
+            case "history" -> appointmentRepository.findHistory(filter, now, OPEN_STATUSES);
             default -> throw ApiException.badRequest("Invalid appointment view.");
         };
-        return results.stream().map(mapper::toResponse).toList();
+        return results.stream().map(AppointmentMapper::toResponse).toList();
     }
 
     /** Oferece somente horários futuros que comportam a duração da opção escolhida. */
     @Transactional(readOnly = true)
     public AvailabilityResponse availability(Long serviceId, Long optionId, LocalDate date) {
-        NailService service = services.findById(serviceId).filter(NailService::isActive)
+        NailService service = nailServiceRepository.findById(serviceId).filter(NailService::isActive)
                 .orElseThrow(() -> ApiException.notFound("Active service not found."));
         ServiceOption option = selectOption(service, optionId);
         LocalDateTime now = LocalDateTime.now(clock);
         if (date.getDayOfWeek() == DayOfWeek.SUNDAY || date.isBefore(now.toLocalDate())) {
             return new AvailabilityResponse(List.of());
         }
-        var busy = appointments.findByStatusInAndStartAtLessThanAndEndAtGreaterThan(OPEN_STATUSES,
+        var busy = appointmentRepository.findByStatusInAndStartAtLessThanAndEndAtGreaterThan(OPEN_STATUSES,
                 date.atTime(START_TIMES.getLast()).plusMinutes(option.getDurationMinutes()), date.atTime(START_TIMES.getFirst()));
 
         List<String> times = START_TIMES.stream().filter(time -> {
@@ -94,20 +92,20 @@ public class AppointmentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentResponse create(AppointmentRequest request) {
         lockCalendar();
-        UserAccount client = users.lockActiveUser(request.getUserId());
+        UserAccount client = userService.lockActiveUser(request.getUserId());
         NailService service = lockActiveService(request.getServiceId());
         ServiceOption option = selectOption(service, request.getOptionId());
         var appointment = new Appointment(client, LocalDateTime.now(clock));
         appointment.selectService(service, option);
         reserve(appointment, request.getDate(), request.getTime(), option.getDurationMinutes());
-        return mapper.toResponse(appointments.save(appointment));
+        return AppointmentMapper.toResponse(appointmentRepository.save(appointment));
     }
 
     /** Recalcula o intervalo e preserva os valores contratados quando só se altera o horário. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentResponse reschedule(Long userId, Long id, RescheduleRequest request) {
         lockCalendar();
-        users.lockActiveUser(userId);
+        userService.lockActiveUser(userId);
         Appointment appointment = findOwned(userId, id);
         requireFutureOpen(appointment);
         long duration = Duration.between(appointment.getStartAt(), appointment.getEndAt()).toMinutes();
@@ -121,27 +119,27 @@ public class AppointmentService {
             duration = option.getDurationMinutes();
         }
         reserve(appointment, request.getDate(), request.getTime(), duration);
-        return mapper.toResponse(appointment);
+        return AppointmentMapper.toResponse(appointment);
     }
 
     /** Cancela uma reserva futura da conta informada e libera o intervalo. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentResponse cancel(Long userId, Long id) {
         lockCalendar();
-        users.lockActiveUser(userId);
+        userService.lockActiveUser(userId);
         Appointment appointment = findOwned(userId, id);
         if (appointment.getStatus() != CANCELLED) {
             requireFutureOpen(appointment);
             appointment.changeStatus(CANCELLED, LocalDateTime.now(clock));
         }
-        return mapper.toResponse(appointment);
+        return AppointmentMapper.toResponse(appointment);
     }
 
     /** Valida a transição administrativa e gera receita apenas ao concluir. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentResponse changeStatus(Long userId, Long id, AppointmentStatusRequest request) {
         lockCalendar();
-        users.requireAdministrator(userId);
+        userService.requireAdministrator(userId);
         Appointment appointment = find(id);
         AppointmentStatus current = appointment.getStatus();
         AppointmentStatus target = request.getStatus();
@@ -154,13 +152,13 @@ public class AppointmentService {
         }
         if (current == target) {
             if (target == COMPLETED) {
-                Revenue revenue = revenues.findByAppointmentId(id)
+                Revenue revenue = revenueRepository.findByAppointmentId(id)
                         .orElseThrow(() -> new IllegalStateException("Completed appointment has no revenue."));
                 if (revenue.getFinalValue().compareTo(request.getFinalValue()) != 0) {
                     throw ApiException.conflict("An existing revenue cannot be changed.");
                 }
             }
-            return mapper.toResponse(appointment);
+            return AppointmentMapper.toResponse(appointment);
         }
         if (!OPEN_STATUSES.contains(current)) {
             throw ApiException.conflict("A closed appointment cannot change status.");
@@ -170,10 +168,10 @@ public class AppointmentService {
         }
         if (target == COMPLETED) {
             // O bloqueio e a restrição de unicidade protegem contra conclusões simultâneas.
-            revenues.save(new Revenue(appointment, now, request.getFinalValue()));
+            revenueRepository.save(new Revenue(appointment, now, request.getFinalValue()));
         }
         appointment.changeStatus(target, now);
-        return mapper.toResponse(appointment);
+        return AppointmentMapper.toResponse(appointment);
     }
 
     /** Valida o calendário, os limites do horário e a ocupação do intervalo. */
@@ -186,7 +184,7 @@ public class AppointmentService {
             throw ApiException.badRequest("The appointment must be scheduled in the future.");
         }
         LocalDateTime end = start.plusMinutes(duration);
-        boolean occupied = appointments.findByStatusInAndStartAtLessThanAndEndAtGreaterThan(OPEN_STATUSES, end, start)
+        boolean occupied = appointmentRepository.findByStatusInAndStartAtLessThanAndEndAtGreaterThan(OPEN_STATUSES, end, start)
                 .stream().anyMatch(item -> !item.getId().equals(appointment.getId()));
         if (occupied) {
             throw ApiException.conflict("This time overlaps an existing appointment.");
@@ -210,11 +208,11 @@ public class AppointmentService {
     }
 
     private Appointment find(Long id) {
-        return appointments.findById(id).orElseThrow(() -> ApiException.notFound("Appointment not found."));
+        return appointmentRepository.findById(id).orElseThrow(() -> ApiException.notFound("Appointment not found."));
     }
 
     private NailService lockActiveService(Long id) {
-        return services.lockById(id).filter(NailService::isActive)
+        return nailServiceRepository.lockById(id).filter(NailService::isActive)
                 .orElseThrow(() -> ApiException.notFound("Active service not found."));
     }
 
@@ -224,6 +222,6 @@ public class AppointmentService {
     }
 
     private void lockCalendar() {
-        calendar.lockCalendar().orElseThrow(() -> new IllegalStateException("Calendar lock is not initialized."));
+        scheduleLockRepository.lockCalendar().orElseThrow(() -> new IllegalStateException("Calendar lock is not initialized."));
     }
 }

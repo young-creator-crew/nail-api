@@ -20,33 +20,31 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class FinanceService {
     /** Fonte dos valores finais registrados na conclusão. */
-    private final RevenueRepository revenues;
+    private final RevenueRepository revenueRepository;
     /** Fonte dos eventos de criação e cancelamento exibidos no painel. */
-    private final AppointmentRepository appointments;
-    private final RevenueMapper mapper;
-    private final UserService users;
+    private final AppointmentRepository appointmentRepository;
+    private final UserService userService;
     /** Define o mês padrão e o último dia das consultas sem filtro. */
     private final Clock clock;
 
-    public FinanceService(RevenueRepository revenues, AppointmentRepository appointments, RevenueMapper mapper,
-                          UserService users, Clock clock) {
-        this.revenues = revenues;
-        this.appointments = appointments;
-        this.mapper = mapper;
-        this.users = users;
+    public FinanceService(RevenueRepository revenueRepository, AppointmentRepository appointmentRepository,
+                          UserService userService, Clock clock) {
+        this.revenueRepository = revenueRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.userService = userService;
         this.clock = clock;
     }
 
     /** Lista as receitas pelo mês da conclusão, em ordem decrescente. */
     public List<RevenueResponse> list(Long userId, Integer month, Integer year) {
-        users.requireAdministrator(userId);
+        userService.requireAdministrator(userId);
         YearMonth period = resolveMonth(month, year);
-        return findRevenue(period.atDay(1), period.plusMonths(1).atDay(1)).stream().map(mapper::toResponse).toList();
+        return findRevenue(period.atDay(1), period.plusMonths(1).atDay(1)).stream().map(RevenueMapper::toResponse).toList();
     }
 
     /** Soma os valores finais do mês e conta os registros usados no cálculo. */
     public FinanceSummaryResponse summary(Long userId, Integer month, Integer year) {
-        users.requireAdministrator(userId);
+        userService.requireAdministrator(userId);
         YearMonth period = resolveMonth(month, year);
         List<Revenue> records = findRevenue(period.atDay(1), period.plusMonths(1).atDay(1));
         return new FinanceSummaryResponse(period.getMonthValue(), period.getYear(), total(records), records.size());
@@ -54,7 +52,7 @@ public class FinanceService {
 
     /** Agrupa os eventos por dia e calcula os indicadores do intervalo informado. */
     public DashboardResponse dashboard(Long userId, LocalDate requestedStart, LocalDate requestedEnd) {
-        String adminName = users.requireAdministrator(userId).getName();
+        String adminName = userService.requireAdministrator(userId).getName();
         LocalDate end = requestedEnd == null ? LocalDate.now(clock) : requestedEnd;
         LocalDate start = requestedStart == null ? end.minusDays(30) : requestedStart;
         long days = ChronoUnit.DAYS.between(start, end) + 1;
@@ -63,16 +61,16 @@ public class FinanceService {
         }
         LocalDate exclusiveEnd = end.plusDays(1);
         List<Revenue> records = findRevenue(start, exclusiveEnd);
-        var createdByDay = appointments.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+        var createdByDay = appointmentRepository.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(
                         start.atStartOfDay(), exclusiveEnd.atStartOfDay()).stream()
                 .collect(Collectors.groupingBy(item -> item.getCreatedAt().toLocalDate(), Collectors.counting()));
         var completedByDay = records.stream()
                 .collect(Collectors.groupingBy(item -> item.getCompletedAt().toLocalDate(), Collectors.counting()));
         var daily = start.datesUntil(exclusiveEnd).map(day -> new DashboardResponse.DailyEntry(day,
                 createdByDay.getOrDefault(day, 0L), completedByDay.getOrDefault(day, 0L))).toList();
-        long cancelled = appointments.countByCancelledAtGreaterThanEqualAndCancelledAtLessThan(
+        long cancelled = appointmentRepository.countByCancelledAtGreaterThanEqualAndCancelledAtLessThan(
                 start.atStartOfDay(), exclusiveEnd.atStartOfDay());
-        long previousCancelled = appointments.countByCancelledAtGreaterThanEqualAndCancelledAtLessThan(
+        long previousCancelled = appointmentRepository.countByCancelledAtGreaterThanEqualAndCancelledAtLessThan(
                 start.minusDays(days).atStartOfDay(), start.atStartOfDay());
         BigDecimal average = records.isEmpty() ? BigDecimal.ZERO
                 : total(records).divide(BigDecimal.valueOf(records.size()), 2, RoundingMode.HALF_UP);
@@ -85,7 +83,7 @@ public class FinanceService {
     }
 
     private List<Revenue> findRevenue(LocalDate start, LocalDate exclusiveEnd) {
-        return revenues.findByCompletedAtGreaterThanEqualAndCompletedAtLessThanOrderByCompletedAtDescIdDesc(
+        return revenueRepository.findByCompletedAtGreaterThanEqualAndCompletedAtLessThanOrderByCompletedAtDescIdDesc(
                 start.atStartOfDay(), exclusiveEnd.atStartOfDay());
     }
 

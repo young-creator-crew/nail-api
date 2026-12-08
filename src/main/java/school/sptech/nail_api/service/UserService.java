@@ -15,14 +15,11 @@ import java.util.Objects;
 @Service
 public class UserService {
     /** Repositório que verifica unicidade e permite bloquear contas durante edições. */
-    private final UserRepository users;
+    private final UserRepository userRepository;
 
-    /** Conversor para o formato usado pelas rotas de usuário. */
-    private final UserMapper mapper;
 
-    public UserService(UserRepository users, UserMapper mapper) {
-        this.users = users;
-        this.mapper = mapper;
+    public UserService(UserRepository userRepository) {
+        this.userRepository = userRepository;
     }
 
     /** Normaliza os contatos e atribui o perfil de cliente a cada cadastro público. */
@@ -30,20 +27,20 @@ public class UserService {
     public UserResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.getEmail());
         String phone = normalizePhone(request.getPhone());
-        if (users.existsByEmail(email)) {
+        if (userRepository.existsByEmail(email)) {
             throw ApiException.conflict("Email is already registered.");
         }
-        if (phone != null && users.existsByPhone(phone)) {
+        if (phone != null && userRepository.existsByPhone(phone)) {
             throw ApiException.conflict("Phone is already registered.");
         }
         var user = new UserAccount(request.getName().strip(), email, phone, UserRole.CLIENT);
-        return mapper.toResponse(users.save(user));
+        return UserMapper.toResponse(userRepository.save(user));
     }
 
     /** Lê os dados da conta ativa indicada na requisição. */
     @Transactional(readOnly = true)
     public UserResponse profile(Long userId) {
-        return mapper.toResponse(requireActive(userId));
+        return UserMapper.toResponse(requireActive(userId));
     }
 
     /** Aplica apenas os campos enviados e revalida a exclusividade dos contatos alterados. */
@@ -57,14 +54,14 @@ public class UserService {
         if (name.isBlank() || email.isBlank()) {
             throw ApiException.badRequest("Name and email cannot be blank.");
         }
-        if (!email.equals(user.getEmail()) && users.existsByEmailAndIdNot(email, user.getId())) {
+        if (!email.equals(user.getEmail()) && userRepository.existsByEmailAndIdNot(email, user.getId())) {
             throw ApiException.conflict("Email is already registered.");
         }
-        if (phone != null && !Objects.equals(phone, user.getPhone()) && users.existsByPhoneAndIdNot(phone, user.getId())) {
+        if (phone != null && !Objects.equals(phone, user.getPhone()) && userRepository.existsByPhoneAndIdNot(phone, user.getId())) {
             throw ApiException.conflict("Phone is already registered.");
         }
         user.updateProfile(name, email, phone);
-        return mapper.toResponse(user);
+        return UserMapper.toResponse(user);
     }
 
     /** Aplica a desativação lógica sem remover os agendamentos existentes. */
@@ -75,13 +72,13 @@ public class UserService {
 
     /** Obtém o registro ativo pelo identificador informado para a operação. */
     UserAccount requireActive(Long userId) {
-        return users.findById(userId).filter(UserAccount::isActive)
+        return userRepository.findById(userId).filter(UserAccount::isActive)
                 .orElseThrow(() -> ApiException.notFound("Active user not found."));
     }
 
     /** Verifica se o identificador opcional corresponde a um administrador ativo. */
     boolean isAdministrator(Long userId) {
-        return userId != null && users.findById(userId).filter(UserAccount::isActive)
+        return userId != null && userRepository.findById(userId).filter(UserAccount::isActive)
                 .map(user -> user.getRole() == UserRole.ADMIN).orElse(false);
     }
 
@@ -96,7 +93,7 @@ public class UserService {
 
     /** Bloqueia a conta para evitar que duas operações de escrita se sobreponham. */
     UserAccount lockActiveUser(Long userId) {
-        return users.lockById(userId).filter(UserAccount::isActive)
+        return userRepository.lockById(userId).filter(UserAccount::isActive)
                 .orElseThrow(() -> ApiException.notFound("Active user not found."));
     }
 

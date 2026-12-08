@@ -16,7 +16,7 @@ import java.util.Locale;
 public class AdminBootstrap {
     /** Cria o administrador na inicialização e preserva contas já cadastradas. */
     @Bean
-    ApplicationRunner provisionAdmin(UserRepository users, Validator validator,
+    ApplicationRunner provisionAdmin(UserRepository userRepository, Validator validator,
                                     @Value("${nail.admin.email}") String email,
                                     @Value("${nail.admin.name}") String name) {
         return args -> {
@@ -27,14 +27,14 @@ public class AdminBootstrap {
             if (!validator.validate(new RegisterRequest(name, normalizedEmail, null)).isEmpty()) {
                 throw new IllegalStateException("Invalid administrator bootstrap configuration.");
             }
-            var existing = users.findByEmail(normalizedEmail);
+            var existing = userRepository.findByEmail(normalizedEmail);
             if (existing.isPresent()) {
                 if (existing.get().getRole() != UserRole.ADMIN) {
                     throw new IllegalStateException("Administrator bootstrap email already belongs to a client.");
                 }
                 return;
             }
-            users.save(new UserAccount(name.strip(), normalizedEmail, null, UserRole.ADMIN));
+            userRepository.save(new UserAccount(name.strip(), normalizedEmail, null, UserRole.ADMIN));
         };
     }
 }

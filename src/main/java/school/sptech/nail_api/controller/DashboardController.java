@@ -19,9 +19,9 @@ import java.time.LocalDate;
 @Tag(name = "Painel", description = "Indicadores de reservas e atendimentos para administradores.")
 public class DashboardController {
     /** Agrega os indicadores administrativos exibidos no painel. */
-    private final FinanceService finance;
+    private final FinanceService financeService;
 
-    public DashboardController(FinanceService finance) { this.finance = finance; }
+    public DashboardController(FinanceService financeService) { this.financeService = financeService; }
 
     /** Recebe o período e devolve a série diária com os indicadores do painel. */
     @Operation(summary = "Consultar o resumo do painel",
@@ -31,6 +31,6 @@ public class DashboardController {
     public ResponseEntity<DashboardResponse> get(@RequestHeader("X-User-Id") @Positive Long userId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        return ResponseEntity.ok(finance.dashboard(userId, startDate, endDate));
+        return ResponseEntity.ok(financeService.dashboard(userId, startDate, endDate));
     }
 }

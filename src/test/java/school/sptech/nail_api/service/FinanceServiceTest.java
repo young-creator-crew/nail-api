@@ -3,7 +3,6 @@ package school.sptech.nail_api.service;
 import org.junit.jupiter.api.Test;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
-import school.sptech.nail_api.mapper.RevenueMapper;
 import school.sptech.nail_api.repository.*;
 
 import java.math.BigDecimal;
@@ -19,7 +18,7 @@ class FinanceServiceTest {
     private final RevenueRepository revenues = mock(RevenueRepository.class);
     private final AppointmentRepository appointments = mock(AppointmentRepository.class);
     private final UserService users = mock(UserService.class);
-    private final FinanceService finance = new FinanceService(revenues, appointments, new RevenueMapper(), users, CLOCK);
+    private final FinanceService finance = new FinanceService(revenues, appointments, users, CLOCK);
     private final Appointment appointment = appointment(1, account(1, UserRole.CLIENT), service(2, 60), NOW);
     private final Revenue revenue = new Revenue(appointment, NOW, new BigDecimal("91.37"));
 

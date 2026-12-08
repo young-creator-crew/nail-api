@@ -23,15 +23,15 @@ import java.util.List;
 @Tag(name = "Catálogo", description = "Use /catalog como caminho principal. /services atende ao contrato anterior do frontend.")
 public class CatalogController {
     /** Coordena as regras de visibilidade, opções e imagens do catálogo. */
-    private final CatalogService catalog;
+    private final CatalogService catalogService;
 
-    public CatalogController(CatalogService catalog) { this.catalog = catalog; }
+    public CatalogController(CatalogService catalogService) { this.catalogService = catalogService; }
 
     /** Retorna os cartões que podem aparecer no catálogo público. */
     @Operation(summary = "Listar serviços ativos")
     @GetMapping
     public ResponseEntity<List<ServiceResponse>> listActive() {
-        return ResponseEntity.ok(catalog.listActive());
+        return ResponseEntity.ok(catalogService.listActive());
     }
 
     /** Inclui os registros desativados para o perfil administrativo informado. */
@@ -40,7 +40,7 @@ public class CatalogController {
     @GetMapping("/admin")
     public ResponseEntity<List<ServiceResponse>> listAll(
             @Parameter(description = "Identificador do administrador.") @RequestHeader("X-User-Id") @Positive Long userId) {
-        return ResponseEntity.ok(catalog.listAll(userId));
+        return ResponseEntity.ok(catalogService.listAll(userId));
     }
 
     /** Retorna os detalhes e as modalidades sem expor entidades JPA. */
@@ -51,7 +51,7 @@ public class CatalogController {
     public ResponseEntity<ServiceResponse> get(
             @Parameter(description = "Identificador do serviço.") @PathVariable @Positive Long id,
             @RequestHeader(value = "X-User-Id", required = false) @Positive Long userId) {
-        return ResponseEntity.ok(catalog.get(id, userId));
+        return ResponseEntity.ok(catalogService.get(id, userId));
     }
 
     /** Envia os bytes do DTO com o tipo MIME para o navegador renderizar a foto. */
@@ -66,7 +66,7 @@ public class CatalogController {
     public ResponseEntity<ServicePhotoResponse> photo(
             @PathVariable @Positive Long id,
             @RequestHeader(value = "X-User-Id", required = false) @Positive Long userId) {
-        ServicePhotoResponse photo = catalog.getPhoto(id, userId);
+        ServicePhotoResponse photo = catalogService.getPhoto(id, userId);
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(photo.getContentType())).body(photo);
     }
 
@@ -83,7 +83,7 @@ public class CatalogController {
             @Valid @RequestPart("service") ServiceRequest request,
             @Parameter(description = "Foto JPEG, PNG ou WebP de até 5 MB.")
             @RequestPart(value = "foto", required = false) MultipartFile photo) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(catalog.create(userId, request, photo));
+        return ResponseEntity.status(HttpStatus.CREATED).body(catalogService.create(userId, request, photo));
     }
 
     /** Substitui os dados do serviço e mantém a imagem anterior quando não é enviado um arquivo. */
@@ -97,7 +97,7 @@ public class CatalogController {
             @RequestHeader("X-User-Id") @Positive Long userId, @PathVariable @Positive Long id,
             @Valid @RequestPart("service") ServiceRequest request,
             @RequestPart(value = "foto", required = false) MultipartFile photo) {
-        return ResponseEntity.ok(catalog.update(userId, id, request, photo));
+        return ResponseEntity.ok(catalogService.update(userId, id, request, photo));
     }
 
     /** Confirma a desativação lógica com status HTTP 204. */
@@ -106,7 +106,7 @@ public class CatalogController {
     @PatchMapping("/{id}/deactivate")
     public ResponseEntity<Void> deactivate(@RequestHeader("X-User-Id") @Positive Long userId,
                                             @PathVariable @Positive Long id) {
-        catalog.deactivate(userId, id);
+        catalogService.deactivate(userId, id);
         return ResponseEntity.noContent().build();
     }
 }

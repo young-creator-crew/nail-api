@@ -5,7 +5,6 @@ import org.springframework.http.HttpStatus;
 import school.sptech.nail_api.dto.user.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
-import school.sptech.nail_api.mapper.UserMapper;
 import school.sptech.nail_api.repository.UserRepository;
 
 import java.util.Optional;
@@ -18,7 +17,7 @@ import static school.sptech.nail_api.support.TestEntities.account;
 /** Exercita cadastro, normalização e regras de perfil sem consultar o banco. */
 class UserServiceTest {
     private final UserRepository repository = mock(UserRepository.class);
-    private final UserService service = new UserService(repository, new UserMapper());
+    private final UserService service = new UserService(repository);
 
     @Test
     void registersOnlyClientsAndNormalizesContacts() {

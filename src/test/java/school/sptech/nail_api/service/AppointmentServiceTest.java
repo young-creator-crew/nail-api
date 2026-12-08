@@ -6,7 +6,6 @@ import org.springframework.http.HttpStatus;
 import school.sptech.nail_api.dto.appointment.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
-import school.sptech.nail_api.mapper.AppointmentMapper;
 import school.sptech.nail_api.repository.*;
 
 import java.math.BigDecimal;
@@ -27,7 +26,7 @@ class AppointmentServiceTest {
     private final UserService users = mock(UserService.class);
     private final RevenueRepository revenues = mock(RevenueRepository.class);
     private final AppointmentService agenda = new AppointmentService(
-            reservations, calendar, catalog, users, revenues, new AppointmentMapper(), CLOCK);
+            reservations, calendar, catalog, users, revenues, CLOCK);
 
     private final UserAccount client = account(1, UserRole.CLIENT);
     private final NailService manicure = service(2, 60);
