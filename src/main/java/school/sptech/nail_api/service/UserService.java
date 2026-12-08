@@ -5,26 +5,31 @@ import org.springframework.transaction.annotation.Transactional;
 import school.sptech.nail_api.dto.user.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
-import school.sptech.nail_api.exception.UserAlreadyExistsException;
-import school.sptech.nail_api.exception.UserNotFoundException;
+import school.sptech.nail_api.exception.user.UserAlreadyExistsException;
+import school.sptech.nail_api.exception.user.UserNotFoundException;
 import school.sptech.nail_api.mapper.UserMapper;
 import school.sptech.nail_api.repository.UserRepository;
 
 import java.util.Locale;
 import java.util.Objects;
 
-/** Mantém os dados cadastrais e verifica o tipo de perfil nas regras de negócio. */
+/**
+ * Mantém os dados cadastrais e verifica o tipo de perfil nas regras de negócio.
+ */
 @Service
 public class UserService {
-    /** Repositório que verifica unicidade e permite bloquear contas durante edições. */
+    /**
+     * Repositório que verifica unicidade e permite bloquear contas durante edições.
+     */
     private final UserRepository userRepository;
-
 
     public UserService(UserRepository userRepository) {
         this.userRepository = userRepository;
     }
 
-    /** Normaliza os contatos e atribui o perfil de cliente a cada cadastro público. */
+    /**
+     * Normaliza os contatos e atribui o perfil de cliente a cada cadastro público.
+     */
     @Transactional
     public UserResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.getEmail());
@@ -45,7 +50,10 @@ public class UserService {
         return UserMapper.toResponse(requireActive(userId));
     }
 
-    /** Aplica apenas os campos enviados e revalida a exclusividade dos contatos alterados. */
+    /**
+     * Aplica apenas os campos enviados e revalida a exclusividade dos contatos
+     * alterados.
+     */
     @Transactional
     public UserResponse update(Long userId, ProfileUpdateRequest request) {
         UserAccount user = lockActiveUser(userId);
@@ -59,7 +67,8 @@ public class UserService {
         if (!email.equals(user.getEmail()) && userRepository.existsByEmailAndIdNot(email, user.getId())) {
             throw new UserAlreadyExistsException("Email is already registered.");
         }
-        if (phone != null && !Objects.equals(phone, user.getPhone()) && userRepository.existsByPhoneAndIdNot(phone, user.getId())) {
+        if (phone != null && !Objects.equals(phone, user.getPhone())
+                && userRepository.existsByPhoneAndIdNot(phone, user.getId())) {
             throw new UserAlreadyExistsException("Phone is already registered.");
         }
         user.updateProfile(name, email, phone);
@@ -78,7 +87,9 @@ public class UserService {
                 .orElseThrow(() -> new UserNotFoundException());
     }
 
-    /** Verifica se o identificador opcional corresponde a um administrador ativo. */
+    /**
+     * Verifica se o identificador opcional corresponde a um administrador ativo.
+     */
     boolean isAdministrator(Long userId) {
         return userId != null && userRepository.findById(userId).filter(UserAccount::isActive)
                 .map(user -> user.getRole() == UserRole.ADMIN).orElse(false);
@@ -93,16 +104,23 @@ public class UserService {
         return user;
     }
 
-    /** Bloqueia a conta para evitar que duas operações de escrita se sobreponham. */
+    /**
+     * Bloqueia a conta para evitar que duas operações de escrita se sobreponham.
+     */
     UserAccount lockActiveUser(Long userId) {
         return userRepository.lockById(userId).filter(UserAccount::isActive)
                 .orElseThrow(() -> new UserNotFoundException());
     }
 
     /** Compara e-mails sem distinguir letras maiúsculas de minúsculas. */
-    private String normalizeEmail(String email) { return email.strip().toLowerCase(Locale.ROOT); }
+    private String normalizeEmail(String email) {
+        return email.strip().toLowerCase(Locale.ROOT);
+    }
 
-    /** Aceita caracteres de formatação e guarda o telefone sempre com código do país. */
+    /**
+     * Aceita caracteres de formatação e guarda o telefone sempre com código do
+     * país.
+     */
     private String normalizePhone(String phone) {
         if (phone == null || phone.isBlank()) {
             return null;

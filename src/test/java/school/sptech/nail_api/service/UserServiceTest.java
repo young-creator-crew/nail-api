@@ -5,8 +5,8 @@ import org.springframework.http.HttpStatus;
 import school.sptech.nail_api.dto.user.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
-import school.sptech.nail_api.exception.UserAlreadyExistsException;
-import school.sptech.nail_api.exception.UserNotFoundException;
+import school.sptech.nail_api.exception.user.UserAlreadyExistsException;
+import school.sptech.nail_api.exception.user.UserNotFoundException;
 import school.sptech.nail_api.repository.UserRepository;
 
 import java.util.Optional;

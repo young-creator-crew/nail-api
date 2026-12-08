@@ -11,6 +11,8 @@ import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import school.sptech.nail_api.dto.user.RegisterRequest;
 
+import school.sptech.nail_api.exception.user.UserAlreadyExistsException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 

@@ -10,8 +10,8 @@ import org.springframework.web.multipart.MultipartFile;
 import school.sptech.nail_api.dto.service.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
-import school.sptech.nail_api.exception.CatalogServiceNotFoundException;
-import school.sptech.nail_api.exception.InvalidCatalogPhotoException;
+import school.sptech.nail_api.exception.catalog.CatalogServiceNotFoundException;
+import school.sptech.nail_api.exception.catalog.InvalidCatalogPhotoException;
 import school.sptech.nail_api.repository.*;
 
 import java.io.IOException;

@@ -6,9 +6,9 @@ import org.springframework.http.HttpStatus;
 import school.sptech.nail_api.dto.appointment.*;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
-import school.sptech.nail_api.exception.AppointmentConflictException;
-import school.sptech.nail_api.exception.AppointmentNotFoundException;
-import school.sptech.nail_api.exception.CatalogServiceNotFoundException;
+import school.sptech.nail_api.exception.appointment.AppointmentConflictException;
+import school.sptech.nail_api.exception.appointment.AppointmentNotFoundException;
+import school.sptech.nail_api.exception.catalog.CatalogServiceNotFoundException;
 import school.sptech.nail_api.repository.*;
 
 import java.math.BigDecimal;
