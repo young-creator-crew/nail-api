@@ -192,7 +192,10 @@ Na raiz do repositório, execute os testes unitários ou a verificação complet
 ./mvnw clean verify
 ```
 
-O `verify` executa a suíte de integração com H2 em memória (com o cliente OCI simulado offline) e exige pelo menos **80%** de cobertura unitária de linhas. O relatório JaCoCo é gerado em `target/site/jacoco/index.html`.
+O `verify` executa a suíte de integração com H2 em memória (com o cliente OCI simulado offline) e exige pelo menos **80%** de cobertura unitária de linhas. Ao final, os relatórios JaCoCo são gerados em:
+
+- **Dashboard interativa:** `target/site/jacoco/dashboard.html` (KPIs, gráficos por pacote, distribuição de classes, prioridades de cobertura, filtros e modal por método, gerada automaticamente a partir de `jacoco.xml`)
+- **Relatório clássico do JaCoCo:** `target/site/jacoco/index.html`
 
 ## Erros comuns de inicialização
 

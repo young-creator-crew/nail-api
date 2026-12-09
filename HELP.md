@@ -14,7 +14,7 @@ O CORS permite `localhost:5173` e `127.0.0.1:5173` por padrão, aceitando `Conte
 
 ## Testes e cobertura
 
-`mvnw test` executa somente os testes unitários JUnit. `mvnw verify` também executa a suíte de integração e falha se os testes unitários não cobrirem pelo menos 80% das linhas do backend. O relatório JaCoCo fica em `target/site/jacoco/index.html`.
+`mvnw test` executa somente os testes unitários JUnit. `mvnw verify` também executa a suíte de integração e falha se os testes unitários não cobrirem pelo menos 80% das linhas do backend. O relatório clássico do JaCoCo fica em `target/site/jacoco/index.html`, e a dashboard interativa gerada a partir do `jacoco.xml` fica em `target/site/jacoco/dashboard.html`.
 
 ## Contratos HTTP
 

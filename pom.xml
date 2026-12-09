@@ -13,8 +13,8 @@
 	<groupId>school.sptech</groupId>
 	<artifactId>nail-api</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
+	<name>Nail API</name>
+	<description>Backend do Nail Design Studio</description>
 	<url/>
 	<licenses>
 		<license/>
@@ -136,10 +136,12 @@
 					</execution>
 					<execution>
 						<id>unit-coverage-report</id>
+						<phase>post-integration-test</phase>
 						<goals><goal>report</goal></goals>
 					</execution>
 					<execution>
 						<id>unit-coverage-minimum</id>
+						<phase>verify</phase>
 						<goals><goal>check</goal></goals>
 						<configuration>
 							<rules>
@@ -154,6 +156,32 @@
 									</limits>
 								</rule>
 							</rules>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<!-- Gera a dashboard interativa de cobertura a partir de target/site/jacoco/jacoco.xml. -->
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>exec-maven-plugin</artifactId>
+				<version>3.5.0</version>
+				<executions>
+					<execution>
+						<id>jacoco-dashboard</id>
+						<phase>post-integration-test</phase>
+						<goals>
+							<goal>exec</goal>
+						</goals>
+						<configuration>
+							<executable>${java.home}/bin/java</executable>
+							<arguments>
+								<argument>${project.basedir}/tools/jacoco/GenerateJacocoDashboard.java</argument>
+								<argument>${project.build.directory}/site/jacoco/jacoco.xml</argument>
+								<argument>${project.basedir}/tools/jacoco/dashboard-template.html</argument>
+								<argument>${project.build.directory}/site/jacoco/dashboard.html</argument>
+								<argument>80</argument>
+								<argument>${project.name}</argument>
+							</arguments>
 						</configuration>
 					</execution>
 				</executions>

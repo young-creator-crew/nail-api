@@ -1,0 +1,1673 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard de Cobertura JaCoCo</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-elevated: #11182c;
+      --bg-card: #151e34;
+      --bg-card-hover: #1b2744;
+      --bg-subtle: #0e1528;
+      --border: #253356;
+      --border-strong: #324572;
+      --text: #eef2ff;
+      --text-secondary: #a5b4cf;
+      --text-muted: #7688aa;
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.16);
+      --teal: #14b8a6;
+      --teal-soft: rgba(20, 184, 166, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4f6fb;
+      --bg-elevated: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f8faff;
+      --bg-subtle: #eef2f9;
+      --border: #dce3f0;
+      --border-strong: #c2cde2;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #4f46e5;
+      --accent-soft: rgba(79, 70, 229, 0.12);
+      --green: #059669;
+      --green-soft: rgba(5, 150, 105, 0.12);
+      --teal: #0d9488;
+      --teal-soft: rgba(13, 148, 136, 0.12);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.12);
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.12);
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px 24px 48px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 24px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .subtitle span.sep {
+      opacity: 0.4;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-pass { background: var(--green-soft); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge-warn { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge-fail { background: var(--red-soft); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.35); }
+    .badge-info { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(99, 102, 241, 0.35); }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #4f46e5;
+      border-color: #4f46e5;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card.highlight {
+      border-color: var(--border-strong);
+      background: linear-gradient(180deg, var(--bg-card-hover) 0%, var(--bg-card) 100%);
+    }
+
+    .kpi-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value {
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .kpi-ring {
+      width: 48px;
+      height: 48px;
+      flex-shrink: 0;
+    }
+
+    .kpi-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .kpi-meta strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .kpi-missed {
+      color: var(--red);
+      font-weight: 600;
+    }
+
+    .kpi-missed.zero {
+      color: var(--green);
+    }
+
+    /* Progress bar with goal marker */
+    .bar-track {
+      position: relative;
+      height: 8px;
+      background: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: visible;
+      border: 1px solid var(--border);
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .bar-goal {
+      position: absolute;
+      top: -3px;
+      bottom: -3px;
+      width: 2px;
+      background: var(--text);
+      opacity: 0.75;
+      border-radius: 2px;
+    }
+
+    /* Main analytics layout */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .panel-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Segmented control */
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .segmented button.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    /* Package Bar Chart */
+    .pkg-chart {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 430px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .pkg-bar-row {
+      display: grid;
+      grid-template-columns: minmax(170px, 230px) 1fr 64px;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .pkg-bar-row:hover, .pkg-bar-row.selected {
+      background: var(--bg-card-hover);
+    }
+
+    .pkg-bar-row.selected {
+      outline: 1px solid var(--accent);
+    }
+
+    .pkg-bar-name {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pkg-bar-pct {
+      text-align: right;
+      font-size: 0.82rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Donut + Priorities */
+    .right-column {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .donut-wrap {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .donut-svg {
+      width: 150px;
+      height: 150px;
+      flex-shrink: 0;
+    }
+
+    .legend {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      min-width: 160px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 0.82rem;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .legend-item:hover, .legend-item.active {
+      border-color: var(--accent);
+      background: var(--bg-card-hover);
+    }
+
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Priorities list */
+    .priority-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 225px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .priority-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .priority-item:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+    }
+
+    .priority-title {
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+
+    .priority-pkg {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .priority-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Explorer */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .tab-buttons {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .tab-count {
+      font-size: 0.73rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .tab-btn:not(.active) .tab-count {
+      background: var(--bg-card);
+      color: var(--text-secondary);
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .input, .select {
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--accent);
+    }
+
+    .input { min-width: 240px; }
+
+    /* Table */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    thead {
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      text-align: left;
+      padding: 11px 12px;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    th:hover { color: var(--text); }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    th .sort-ind {
+      margin-left: 4px;
+      opacity: 0.45;
+      font-size: 0.72rem;
+    }
+    th.sorted .sort-ind { opacity: 1; color: var(--accent); }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.12s;
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--bg-card-hover); }
+    tbody tr.clickable { cursor: pointer; }
+
+    td {
+      padding: 10px 12px;
+      vertical-align: middle;
+    }
+
+    .cell-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .cell-name {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .cell-sub {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 54px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.77rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill-high { background: var(--green-soft); color: var(--green); }
+    .pill-good { background: var(--teal-soft); color: var(--teal); }
+    .pill-mid  { background: var(--amber-soft); color: var(--amber); }
+    .pill-low  { background: var(--red-soft); color: var(--red); }
+    .pill-na   { background: var(--bg-subtle); color: var(--text-muted); }
+
+    .mini-bar {
+      width: 96px;
+      height: 7px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    .mini-bar > span {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .row-links {
+      display: inline-flex;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .row-links a {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .row-links a:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: min(920px, 100%);
+      max-height: 86vh;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .modal-body {
+      padding: 18px 22px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-kpis {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .modal-kpi {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .modal-kpi .lbl {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .modal-kpi .val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .modal-kpi .sub {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    footer {
+      margin-top: 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 1180px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 680px) {
+      .container { padding: 14px 12px 36px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .pkg-bar-row { grid-template-columns: 130px 1fr 56px; }
+      .modal-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .input { min-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-row">
+          <h1 id="projectTitle">Dashboard JaCoCo</h1>
+          <span id="goalBadge" class="badge"></span>
+        </div>
+        <div class="subtitle" id="headerMeta"></div>
+      </div>
+      <div class="header-actions">
+        <a class="btn" href="index.html">Relatório Clássico</a>
+        <a class="btn" href="jacoco-sessions.html">Sessões</a>
+        <button class="btn" id="btnExport" type="button">Exportar JSON</button>
+        <button class="btn btn-primary" id="btnTheme" type="button">Tema Claro</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <section class="charts-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Cobertura por Pacote</div>
+            <div class="panel-subtitle" id="pkgChartHint">Clique em um pacote para filtrar suas classes abaixo</div>
+          </div>
+          <div class="segmented" id="metricSwitch">
+            <button type="button" data-metric="line" class="active">Linhas</button>
+            <button type="button" data-metric="branch">Branches</button>
+            <button type="button" data-metric="instruction">Instruções</button>
+            <button type="button" data-metric="method">Métodos</button>
+          </div>
+        </div>
+        <div class="pkg-chart" id="pkgChart"></div>
+      </div>
+
+      <div class="right-column">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Saúde das Classes (Linhas)</div>
+              <div class="panel-subtitle">Clique em uma faixa para filtrar a tabela</div>
+            </div>
+            <button type="button" class="btn" id="btnClearFilters" style="padding:5px 10px;font-size:0.76rem;display:none;">Limpar filtros</button>
+          </div>
+          <div class="donut-wrap">
+            <svg class="donut-svg" id="donutSvg" viewBox="0 0 120 120" aria-label="Distribuição de cobertura das classes"></svg>
+            <div class="legend" id="donutLegend"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Prioridades de Cobertura</div>
+              <div class="panel-subtitle">Classes com mais linhas ou branches descobertos</div>
+            </div>
+          </div>
+          <div class="priority-list" id="priorityList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="tabs">
+        <div class="tab-buttons" id="tabButtons">
+          <button type="button" class="tab-btn active" data-tab="classes">Classes <span class="tab-count" id="countClasses">0</span></button>
+          <button type="button" class="tab-btn" data-tab="packages">Pacotes <span class="tab-count" id="countPackages">0</span></button>
+          <button type="button" class="tab-btn" data-tab="gaps">Métodos com lacunas <span class="tab-count" id="countGaps">0</span></button>
+        </div>
+        <div class="filters">
+          <input type="search" id="searchInput" class="input" placeholder="Buscar pacote, classe ou método..." />
+          <select id="packageFilter" class="select">
+            <option value="">Todos os pacotes</option>
+          </select>
+          <select id="tierFilter" class="select">
+            <option value="">Todas as faixas</option>
+            <option value="gaps">Com lacunas (&lt; 100%)</option>
+            <option value="below">Abaixo da meta</option>
+            <option value="perfect">100% coberto</option>
+            <option value="high">90% – 99%</option>
+            <option value="good">80% – 89%</option>
+            <option value="mid">60% – 79%</option>
+            <option value="low">&lt; 60%</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="explorerTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      Dashboard gerada automaticamente a partir de <code>jacoco.xml</code> · Os links abrem os detalhes e o código-fonte destacado do relatório JaCoCo.
+    </footer>
+  </div>
+
+  <!-- Class detail modal -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="modalTitle" style="font-size:1.15rem;font-weight:700;"></h2>
+          <div id="modalSubtitle" class="cell-sub" style="margin-top:3px;"></div>
+        </div>
+        <div class="header-actions">
+          <a id="modalSourceLink" class="btn btn-primary" href="#" target="_blank" rel="noopener">Ver Código-Fonte</a>
+          <a id="modalClassLink" class="btn" href="#" target="_blank" rel="noopener">Página JaCoCo</a>
+          <button type="button" class="btn" id="modalClose">Fechar</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="modal-kpis" id="modalKpis"></div>
+        <div>
+          <div class="panel-title" style="margin-bottom:8px;font-size:0.95rem;">Métodos da Classe</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Método</th>
+                  <th class="num">Linha</th>
+                  <th class="num">Linhas</th>
+                  <th class="num">Branches</th>
+                  <th class="num">Instruções</th>
+                  <th class="num">Complexidade</th>
+                </tr>
+              </thead>
+              <tbody id="modalMethodsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DATA = /*__JACOCO_DATA__*/;
+
+    const state = {
+      theme: localStorage.getItem('jacoco_dash_theme') || 'dark',
+      chartMetric: 'line',
+      activeTab: 'classes',
+      search: '',
+      packageFilter: '',
+      tierFilter: '',
+      sort: {
+        classes: { key: 'linePct', dir: 'asc' },
+        packages: { key: 'linePct', dir: 'asc' },
+        gaps: { key: 'missedScore', dir: 'desc' }
+      }
+    };
+
+    const allClasses = DATA.packages.flatMap(pkg => pkg.classes);
+    const allGapMethods = allClasses.flatMap(cls =>
+      cls.methods
+        .filter(m => m.counters.line.missed > 0 || m.counters.branch.missed > 0)
+        .map(m => ({
+          ...m,
+          className: cls.displayName,
+          packageName: cls.packageName,
+          sourceReportUrl: cls.sourceReportUrl,
+          classReportUrl: cls.classReportUrl,
+          clsRef: cls,
+          missedScore: m.counters.line.missed * 3 + m.counters.branch.missed * 2 + m.counters.instruction.missed * 0.05
+        }))
+    );
+
+    function pct(counter) {
+      if (!counter || counter.total === 0) return null;
+      return (counter.covered / counter.total) * 100;
+    }
+
+    function fmtPct(value) {
+      if (value === null || value === undefined || Number.isNaN(value)) return 'n/a';
+      return value.toFixed(1).replace('.', ',') + '%';
+    }
+
+    function fmtNum(n) {
+      return Number(n || 0).toLocaleString('pt-BR');
+    }
+
+    function colorFor(value) {
+      if (value === null) return 'var(--text-muted)';
+      if (value >= 90) return 'var(--green)';
+      if (value >= DATA.minLineCoverage) return 'var(--teal)';
+      if (value >= 60) return 'var(--amber)';
+      return 'var(--red)';
+    }
+
+    function pillClass(value) {
+      if (value === null) return 'pill-na';
+      if (value >= 90) return 'pill-high';
+      if (value >= DATA.minLineCoverage) return 'pill-good';
+      if (value >= 60) return 'pill-mid';
+      return 'pill-low';
+    }
+
+    function tierOf(linePct) {
+      if (linePct === null) return 'perfect';
+      if (linePct >= 99.999) return 'perfect';
+      if (linePct >= 90) return 'high';
+      if (linePct >= DATA.minLineCoverage) return 'good';
+      if (linePct >= 60) return 'mid';
+      return 'low';
+    }
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function applyTheme() {
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.getElementById('btnTheme').textContent = state.theme === 'dark' ? 'Tema Claro' : 'Tema Escuro';
+      localStorage.setItem('jacoco_dash_theme', state.theme);
+    }
+
+    function renderHeader() {
+      document.title = `${DATA.projectName} · Dashboard JaCoCo`;
+      document.getElementById('projectTitle').textContent = `${DATA.projectName} · Cobertura de Testes`;
+
+      const linePct = pct(DATA.summary.line);
+      const goal = DATA.minLineCoverage;
+      const badge = document.getElementById('goalBadge');
+      if (linePct !== null && linePct >= goal) {
+        const diff = (linePct - goal).toFixed(1).replace('.', ',');
+        badge.className = 'badge badge-pass';
+        badge.textContent = `Meta ${goal}% atingida (+${diff} pp)`;
+      } else {
+        const diff = (goal - (linePct || 0)).toFixed(1).replace('.', ',');
+        badge.className = 'badge badge-fail';
+        badge.textContent = `Abaixo da meta ${goal}% (-${diff} pp)`;
+      }
+
+      document.getElementById('headerMeta').innerHTML = `
+        <span><strong>${fmtNum(DATA.packages.length)}</strong> pacotes</span>
+        <span class="sep">•</span>
+        <span><strong>${fmtNum(allClasses.length)}</strong> classes</span>
+        <span class="sep">•</span>
+        <span><strong>${fmtNum(DATA.summary.method.total)}</strong> métodos</span>
+        <span class="sep">•</span>
+        <span>Gerado em <strong>${esc(DATA.generatedAt)}</strong></span>
+      `;
+    }
+
+    function ringSvg(percent, color) {
+      const r = 19;
+      const circ = 2 * Math.PI * r;
+      const p = percent === null ? 0 : Math.max(0, Math.min(100, percent));
+      const offset = circ - (p / 100) * circ;
+      return `
+        <svg class="kpi-ring" viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="${r}" fill="none" stroke="var(--border)" stroke-width="5" />
+          <circle cx="24" cy="24" r="${r}" fill="none" stroke="${color}" stroke-width="5"
+                  stroke-linecap="round" stroke-dasharray="${circ.toFixed(2)}"
+                  stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 24 24)" />
+        </svg>
+      `;
+    }
+
+    function renderKpis() {
+      const specs = [
+        { key: 'line', label: 'Linhas', highlight: true, showGoal: true },
+        { key: 'instruction', label: 'Instruções' },
+        { key: 'branch', label: 'Branches' },
+        { key: 'method', label: 'Métodos' },
+        { key: 'class', label: 'Classes' },
+        { key: 'complexity', label: 'Complexidade' }
+      ];
+
+      document.getElementById('kpiGrid').innerHTML = specs.map(spec => {
+        const c = DATA.summary[spec.key];
+        const p = pct(c);
+        const col = colorFor(p);
+        const goalMarker = spec.showGoal
+          ? `<div class="bar-goal" style="left:${DATA.minLineCoverage}%" title="Meta mínima: ${DATA.minLineCoverage}%"></div>`
+          : '';
+        return `
+          <article class="kpi-card ${spec.highlight ? 'highlight' : ''}">
+            <div class="kpi-top">
+              <div>
+                <div class="kpi-label">${spec.label}</div>
+                <div class="kpi-value" style="color:${col}">${fmtPct(p)}</div>
+              </div>
+              ${ringSvg(p, col)}
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${p === null ? 0 : p}%;background:${col}"></div>
+              ${goalMarker}
+            </div>
+            <div class="kpi-meta">
+              <span><strong>${fmtNum(c.covered)}</strong> / ${fmtNum(c.total)}</span>
+              <span class="kpi-missed ${c.missed === 0 ? 'zero' : ''}">${c.missed === 0 ? '0 perdidos' : fmtNum(c.missed) + ' perd.'}</span>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderPackageChart() {
+      const metric = state.chartMetric;
+      const sorted = [...DATA.packages].sort((a, b) => {
+        const pa = pct(a.counters[metric]);
+        const pb = pct(b.counters[metric]);
+        if (pa === null && pb === null) return a.name.localeCompare(b.name);
+        if (pa === null) return 1;
+        if (pb === null) return -1;
+        return pa - pb || a.name.localeCompare(b.name);
+      });
+
+      const container = document.getElementById('pkgChart');
+      container.innerHTML = sorted.map(pkg => {
+        const c = pkg.counters[metric];
+        const p = pct(c);
+        const col = colorFor(p);
+        const selected = state.packageFilter === pkg.name ? 'selected' : '';
+        return `
+          <div class="pkg-bar-row ${selected}" data-pkg="${esc(pkg.name)}" title="${esc(pkg.name)} — ${fmtNum(c.covered)}/${fmtNum(c.total)} (${fmtPct(p)})">
+            <div class="pkg-bar-name">${esc(pkg.shortName)}</div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${p === null ? 0 : p}%;background:${col}"></div>
+              <div class="bar-goal" style="left:${DATA.minLineCoverage}%" title="Meta ${DATA.minLineCoverage}%"></div>
+            </div>
+            <div class="pkg-bar-pct" style="color:${col}">${fmtPct(p)}</div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.pkg-bar-row').forEach(row => {
+        row.addEventListener('click', () => {
+          const pkg = row.getAttribute('data-pkg');
+          state.packageFilter = state.packageFilter === pkg ? '' : pkg;
+          state.activeTab = 'classes';
+          document.getElementById('packageFilter').value = state.packageFilter;
+          syncTabs();
+          renderPackageChart();
+          renderTable();
+          updateClearFiltersButton();
+        });
+      });
+    }
+
+    function renderDonutAndPriorities() {
+      const buckets = [
+        { key: 'perfect', label: '100% cobertas', color: 'var(--green)', count: 0 },
+        { key: 'high',    label: '90% – 99%',     color: '#34d399',      count: 0 },
+        { key: 'good',    label: `${DATA.minLineCoverage}% – 89%`, color: 'var(--teal)', count: 0 },
+        { key: 'mid',     label: `60% – ${Math.floor(DATA.minLineCoverage - 1)}%`, color: 'var(--amber)', count: 0 },
+        { key: 'low',     label: '< 60%',         color: 'var(--red)',   count: 0 }
+      ];
+
+      const map = Object.fromEntries(buckets.map(b => [b.key, b]));
+      allClasses.forEach(cls => {
+        const t = tierOf(pct(cls.counters.line));
+        map[t].count++;
+      });
+
+      const total = allClasses.length || 1;
+      const r = 44;
+      const circ = 2 * Math.PI * r;
+      let acc = 0;
+
+      const segments = buckets
+        .filter(b => b.count > 0)
+        .map(b => {
+          const len = (b.count / total) * circ;
+          const seg = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${b.color}" stroke-width="14"
+            stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}"
+            stroke-dashoffset="${(-acc).toFixed(2)}" transform="rotate(-90 60 60)" />`;
+          acc += len;
+          return seg;
+        }).join('');
+
+      document.getElementById('donutSvg').innerHTML = `
+        <circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--bg-subtle)" stroke-width="14" />
+        ${segments}
+        <text x="60" y="57" text-anchor="middle" fill="var(--text)" font-size="18" font-weight="800">${allClasses.length}</text>
+        <text x="60" y="72" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-weight="600">CLASSES</text>
+      `;
+
+      const legend = document.getElementById('donutLegend');
+      legend.innerHTML = buckets.map(b => `
+        <div class="legend-item ${state.tierFilter === b.key ? 'active' : ''}" data-tier="${b.key}">
+          <span class="legend-left"><span class="dot" style="background:${b.color}"></span>${esc(b.label)}</span>
+          <strong>${b.count}</strong>
+        </div>
+      `).join('');
+
+      legend.querySelectorAll('.legend-item').forEach(item => {
+        item.addEventListener('click', () => {
+          const tier = item.getAttribute('data-tier');
+          state.tierFilter = state.tierFilter === tier ? '' : tier;
+          state.activeTab = 'classes';
+          document.getElementById('tierFilter').value = state.tierFilter;
+          syncTabs();
+          renderDonutAndPriorities();
+          renderTable();
+          updateClearFiltersButton();
+        });
+      });
+
+      const priorities = allClasses
+        .filter(cls => cls.counters.line.missed > 0 || cls.counters.branch.missed > 0)
+        .sort((a, b) =>
+          (b.counters.line.missed * 3 + b.counters.branch.missed * 2) -
+          (a.counters.line.missed * 3 + a.counters.branch.missed * 2)
+        )
+        .slice(0, 6);
+
+      const pList = document.getElementById('priorityList');
+      if (priorities.length === 0) {
+        pList.innerHTML = `<div class="empty-state" style="padding:18px;">Todas as classes estão com 100% de cobertura de linhas e branches!</div>`;
+      } else {
+        pList.innerHTML = priorities.map((cls, idx) => {
+          const lp = pct(cls.counters.line);
+          const detailParts = [];
+          if (cls.counters.line.missed > 0) detailParts.push(`${cls.counters.line.missed} lin.`);
+          if (cls.counters.branch.missed > 0) detailParts.push(`${cls.counters.branch.missed} br.`);
+          return `
+            <div class="priority-item" data-pidx="${idx}">
+              <div>
+                <div class="priority-title">${esc(cls.displayName)}</div>
+                <div class="priority-pkg">${esc(cls.packageName)}</div>
+              </div>
+              <div class="priority-stats">
+                <span class="badge badge-warn">${detailParts.join(' · ')}</span>
+                <span class="pill ${pillClass(lp)}">${fmtPct(lp)}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        pList.querySelectorAll('.priority-item').forEach(el => {
+          el.addEventListener('click', () => openModal(priorities[Number(el.getAttribute('data-pidx'))]));
+        });
+      }
+    }
+
+    function populatePackageSelect() {
+      const sel = document.getElementById('packageFilter');
+      DATA.packages.forEach(pkg => {
+        const opt = document.createElement('option');
+        opt.value = pkg.name;
+        opt.textContent = `${pkg.shortName} (${pkg.classes.length})`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function matchesTier(linePct) {
+      const f = state.tierFilter;
+      if (!f) return true;
+      if (f === 'gaps') return linePct !== null && linePct < 99.999;
+      if (f === 'below') return linePct !== null && linePct < DATA.minLineCoverage;
+      return tierOf(linePct) === f;
+    }
+
+    function updateClearFiltersButton() {
+      const active = Boolean(state.search || state.packageFilter || state.tierFilter);
+      document.getElementById('btnClearFilters').style.display = active ? 'inline-flex' : 'none';
+    }
+
+    function syncTabs() {
+      document.querySelectorAll('#tabButtons .tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-tab') === state.activeTab);
+      });
+    }
+
+    function sortComparator(key, dir) {
+      const mult = dir === 'asc' ? 1 : -1;
+      return (a, b) => {
+        const va = a[key];
+        const vb = b[key];
+        if (typeof va === 'string' && typeof vb === 'string') {
+          return va.localeCompare(vb) * mult;
+        }
+        const na = va === null || va === undefined ? -1 : va;
+        const nb = vb === null || vb === undefined ? -1 : vb;
+        return (na - nb) * mult;
+      };
+    }
+
+    function renderSortHeader(columns, tabKey) {
+      const cur = state.sort[tabKey];
+      document.getElementById('tableHead').innerHTML = `<tr>${columns.map(col => {
+        const sorted = cur.key === col.key;
+        const arrow = sorted ? (cur.dir === 'asc' ? '▲' : '▼') : '⇅';
+        const sortable = col.key ? `data-sort="${col.key}"` : '';
+        return `<th class="${col.num ? 'num' : ''} ${sorted ? 'sorted' : ''}" ${sortable}>${col.label}${col.key ? `<span class="sort-ind">${arrow}</span>` : ''}</th>`;
+      }).join('')}</tr>`;
+
+      document.querySelectorAll('#tableHead th[data-sort]').forEach(th => {
+        th.addEventListener('click', () => {
+          const key = th.getAttribute('data-sort');
+          const s = state.sort[tabKey];
+          if (s.key === key) {
+            s.dir = s.dir === 'asc' ? 'desc' : 'asc';
+          } else {
+            s.key = key;
+            s.dir = key === 'name' ? 'asc' : 'desc';
+          }
+          renderTable();
+        });
+      });
+    }
+
+    function renderBarCell(percent) {
+      const col = colorFor(percent);
+      const width = percent === null ? 0 : percent;
+      return `
+        <span class="mini-bar"><span style="width:${width}%;background:${col}"></span></span>
+        <span class="pill ${pillClass(percent)}">${fmtPct(percent)}</span>
+      `;
+    }
+
+    function renderTable() {
+      const q = state.search.trim().toLowerCase();
+      document.getElementById('countPackages').textContent = DATA.packages.length;
+      document.getElementById('countClasses').textContent = allClasses.length;
+      document.getElementById('countGaps').textContent = allGapMethods.length;
+
+      const tbody = document.getElementById('tableBody');
+
+      if (state.activeTab === 'packages') {
+        renderSortHeader([
+          { key: 'name', label: 'Pacote' },
+          { key: 'classCount', label: 'Classes', num: true },
+          { key: 'linePct', label: 'Linhas', num: true },
+          { key: 'lineMissed', label: 'Lin. Perdidas', num: true },
+          { key: 'branchPct', label: 'Branches', num: true },
+          { key: 'instrPct', label: 'Instruções', num: true },
+          { key: 'methodPct', label: 'Métodos', num: true },
+          { key: null, label: 'Ações', num: true }
+        ], 'packages');
+
+        const rows = DATA.packages
+          .map(pkg => ({
+            ref: pkg,
+            name: pkg.name,
+            classCount: pkg.classes.length,
+            linePct: pct(pkg.counters.line),
+            lineMissed: pkg.counters.line.missed,
+            branchPct: pct(pkg.counters.branch),
+            instrPct: pct(pkg.counters.instruction),
+            methodPct: pct(pkg.counters.method)
+          }))
+          .filter(r => (!q || r.name.toLowerCase().includes(q)) &&
+                       (!state.packageFilter || r.name === state.packageFilter) &&
+                       matchesTier(r.linePct))
+          .sort(sortComparator(state.sort.packages.key, state.sort.packages.dir));
+
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="8" class="empty-state">Nenhum pacote encontrado com os filtros atuais.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = rows.map(r => `
+          <tr class="clickable" data-pkg="${esc(r.name)}">
+            <td>
+              <div class="cell-main">
+                <span class="cell-name">${esc(r.ref.shortName)}</span>
+                <span class="cell-sub">${esc(r.name)}</span>
+              </div>
+            </td>
+            <td class="num">${r.classCount}</td>
+            <td class="num">${renderBarCell(r.linePct)}</td>
+            <td class="num"><span class="kpi-missed ${r.lineMissed === 0 ? 'zero' : ''}">${fmtNum(r.lineMissed)}</span></td>
+            <td class="num"><span class="pill ${pillClass(r.branchPct)}">${fmtPct(r.branchPct)}</span></td>
+            <td class="num"><span class="pill ${pillClass(r.instrPct)}">${fmtPct(r.instrPct)}</span></td>
+            <td class="num"><span class="pill ${pillClass(r.methodPct)}">${fmtPct(r.methodPct)}</span></td>
+            <td class="num">
+              <div class="row-links">
+                <a href="${esc(r.ref.reportUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">JaCoCo</a>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+
+        tbody.querySelectorAll('tr.clickable').forEach(tr => {
+          tr.addEventListener('click', () => {
+            state.packageFilter = tr.getAttribute('data-pkg');
+            state.activeTab = 'classes';
+            document.getElementById('packageFilter').value = state.packageFilter;
+            syncTabs();
+            renderPackageChart();
+            renderTable();
+            updateClearFiltersButton();
+          });
+        });
+        return;
+      }
+
+      if (state.activeTab === 'classes') {
+        renderSortHeader([
+          { key: 'name', label: 'Classe / Pacote' },
+          { key: 'linePct', label: 'Linhas', num: true },
+          { key: 'lineMissed', label: 'Lin. Perdidas', num: true },
+          { key: 'branchPct', label: 'Branches', num: true },
+          { key: 'instrPct', label: 'Instruções', num: true },
+          { key: 'methodPct', label: 'Métodos', num: true },
+          { key: 'complexity', label: 'Cxty', num: true },
+          { key: null, label: 'Relatório', num: true }
+        ], 'classes');
+
+        const rows = allClasses
+          .map(cls => ({
+            ref: cls,
+            name: cls.displayName,
+            pkg: cls.packageName,
+            linePct: pct(cls.counters.line),
+            lineMissed: cls.counters.line.missed,
+            branchPct: pct(cls.counters.branch),
+            instrPct: pct(cls.counters.instruction),
+            methodPct: pct(cls.counters.method),
+            complexity: cls.counters.complexity.total
+          }))
+          .filter(r => (!q || r.name.toLowerCase().includes(q) || r.pkg.toLowerCase().includes(q)) &&
+                       (!state.packageFilter || r.pkg === state.packageFilter) &&
+                       matchesTier(r.linePct))
+          .sort(sortComparator(state.sort.classes.key, state.sort.classes.dir));
+
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="8" class="empty-state">Nenhuma classe encontrada com os filtros atuais.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = rows.map((r, idx) => `
+          <tr class="clickable" data-cidx="${idx}">
+            <td>
+              <div class="cell-main">
+                <span class="cell-name">${esc(r.name)}</span>
+                <span class="cell-sub">${esc(r.pkg)}</span>
+              </div>
+            </td>
+            <td class="num">${renderBarCell(r.linePct)}</td>
+            <td class="num"><span class="kpi-missed ${r.lineMissed === 0 ? 'zero' : ''}">${fmtNum(r.lineMissed)}</span></td>
+            <td class="num"><span class="pill ${pillClass(r.branchPct)}">${fmtPct(r.branchPct)}</span></td>
+            <td class="num"><span class="pill ${pillClass(r.instrPct)}">${fmtPct(r.instrPct)}</span></td>
+            <td class="num"><span class="pill ${pillClass(r.methodPct)}">${fmtPct(r.methodPct)}</span></td>
+            <td class="num">${fmtNum(r.complexity)}</td>
+            <td class="num">
+              <div class="row-links">
+                <a href="${esc(r.ref.sourceReportUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Código</a>
+                <a href="${esc(r.ref.classReportUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">JaCoCo</a>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+
+        tbody.querySelectorAll('tr.clickable').forEach(tr => {
+          tr.addEventListener('click', () => openModal(rows[Number(tr.getAttribute('data-cidx'))].ref));
+        });
+        return;
+      }
+
+      // Tab: gaps (methods with missed lines or branches)
+      renderSortHeader([
+        { key: 'name', label: 'Método / Classe' },
+        { key: 'line', label: 'Linha', num: true },
+        { key: 'lineMissed', label: 'Lin. Perdidas', num: true },
+        { key: 'branchMissed', label: 'Br. Perdidos', num: true },
+        { key: 'linePct', label: 'Linhas %', num: true },
+        { key: 'branchPct', label: 'Branches %', num: true },
+        { key: 'missedScore', label: 'Impacto', num: true },
+        { key: null, label: 'Código', num: true }
+      ], 'gaps');
+
+      const rows = allGapMethods
+        .map(m => ({
+          ref: m,
+          name: `${m.className}.${m.signature}`,
+          pkg: m.packageName,
+          line: m.line,
+          lineMissed: m.counters.line.missed,
+          branchMissed: m.counters.branch.missed,
+          linePct: pct(m.counters.line),
+          branchPct: pct(m.counters.branch),
+          missedScore: m.missedScore
+        }))
+        .filter(r => (!q || r.name.toLowerCase().includes(q) || r.pkg.toLowerCase().includes(q)) &&
+                     (!state.packageFilter || r.pkg === state.packageFilter) &&
+                     matchesTier(r.linePct))
+        .sort(sortComparator(state.sort.gaps.key, state.sort.gaps.dir));
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-state">Nenhum método com lacuna de cobertura para os filtros atuais.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((r, idx) => `
+        <tr class="clickable" data-gidx="${idx}">
+          <td>
+            <div class="cell-main">
+              <span class="cell-name" style="font-family:var(--font-mono);font-size:0.8rem;">${esc(r.ref.signature)}</span>
+              <span class="cell-sub">${esc(r.ref.className)} · ${esc(r.pkg)}</span>
+            </div>
+          </td>
+          <td class="num">${r.line > 0 ? 'L' + r.line : '—'}</td>
+          <td class="num"><span class="kpi-missed ${r.lineMissed === 0 ? 'zero' : ''}">${fmtNum(r.lineMissed)}</span></td>
+          <td class="num"><span class="kpi-missed ${r.branchMissed === 0 ? 'zero' : ''}">${fmtNum(r.branchMissed)}</span></td>
+          <td class="num"><span class="pill ${pillClass(r.linePct)}">${fmtPct(r.linePct)}</span></td>
+          <td class="num"><span class="pill ${pillClass(r.branchPct)}">${fmtPct(r.branchPct)}</span></td>
+          <td class="num">${r.missedScore.toFixed(1)}</td>
+          <td class="num">
+            <div class="row-links">
+              <a href="${esc(r.ref.sourceReportUrl)}${r.line > 0 ? '#L' + r.line : ''}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Abrir L${r.line || 1}</a>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('tr.clickable').forEach(tr => {
+        tr.addEventListener('click', () => openModal(rows[Number(tr.getAttribute('data-gidx'))].ref.clsRef));
+      });
+    }
+
+    function openModal(cls) {
+      document.getElementById('modalTitle').textContent = cls.displayName;
+      document.getElementById('modalSubtitle').textContent = `${cls.packageName} · ${cls.sourceFile || cls.name}`;
+      document.getElementById('modalSourceLink').href = cls.sourceReportUrl;
+      document.getElementById('modalClassLink').href = cls.classReportUrl;
+
+      const kpiSpecs = [
+        { key: 'line', label: 'Linhas' },
+        { key: 'branch', label: 'Branches' },
+        { key: 'instruction', label: 'Instruções' },
+        { key: 'method', label: 'Métodos' },
+        { key: 'complexity', label: 'Complexidade' }
+      ];
+
+      document.getElementById('modalKpis').innerHTML = kpiSpecs.map(s => {
+        const c = cls.counters[s.key];
+        const p = pct(c);
+        return `
+          <div class="modal-kpi">
+            <div class="lbl">${s.label}</div>
+            <div class="val" style="color:${colorFor(p)}">${fmtPct(p)}</div>
+            <div class="sub">${fmtNum(c.covered)} / ${fmtNum(c.total)} (${fmtNum(c.missed)} perd.)</div>
+          </div>
+        `;
+      }).join('');
+
+      const mBody = document.getElementById('modalMethodsBody');
+      if (!cls.methods.length) {
+        mBody.innerHTML = `<tr><td colspan="6" class="empty-state">Nenhum método registrado.</td></tr>`;
+      } else {
+        mBody.innerHTML = cls.methods.map(m => {
+          const lp = pct(m.counters.line);
+          const bp = pct(m.counters.branch);
+          const ip = pct(m.counters.instruction);
+          const lineHref = m.line > 0 ? `${cls.sourceReportUrl}#L${m.line}` : cls.sourceReportUrl;
+          return `
+            <tr>
+              <td><a href="${esc(lineHref)}" target="_blank" rel="noopener" style="font-family:var(--font-mono);font-size:0.8rem;">${esc(m.signature)}</a></td>
+              <td class="num">${m.line > 0 ? 'L' + m.line : '—'}</td>
+              <td class="num"><span class="pill ${pillClass(lp)}">${fmtPct(lp)}</span></td>
+              <td class="num"><span class="pill ${pillClass(bp)}">${fmtPct(bp)}</span></td>
+              <td class="num"><span class="pill ${pillClass(ip)}">${fmtPct(ip)}</span></td>
+              <td class="num">${fmtNum(m.counters.complexity.covered)} / ${fmtNum(m.counters.complexity.total)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
+
+    function wireEvents() {
+      document.getElementById('btnTheme').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+      });
+
+      document.getElementById('btnExport').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(DATA, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'jacoco-coverage-summary.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.querySelectorAll('#metricSwitch button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#metricSwitch button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.chartMetric = btn.getAttribute('data-metric');
+          renderPackageChart();
+        });
+      });
+
+      document.querySelectorAll('#tabButtons .tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.getAttribute('data-tab');
+          syncTabs();
+          renderTable();
+        });
+      });
+
+      document.getElementById('searchInput').addEventListener('input', e => {
+        state.search = e.target.value;
+        renderTable();
+        updateClearFiltersButton();
+      });
+
+      document.getElementById('packageFilter').addEventListener('change', e => {
+        state.packageFilter = e.target.value;
+        renderPackageChart();
+        renderTable();
+        updateClearFiltersButton();
+      });
+
+      document.getElementById('tierFilter').addEventListener('change', e => {
+        state.tierFilter = e.target.value;
+        renderDonutAndPriorities();
+        renderTable();
+        updateClearFiltersButton();
+      });
+
+      document.getElementById('btnClearFilters').addEventListener('click', () => {
+        state.search = '';
+        state.packageFilter = '';
+        state.tierFilter = '';
+        document.getElementById('searchInput').value = '';
+        document.getElementById('packageFilter').value = '';
+        document.getElementById('tierFilter').value = '';
+        renderPackageChart();
+        renderDonutAndPriorities();
+        renderTable();
+        updateClearFiltersButton();
+      });
+
+      document.getElementById('modalClose').addEventListener('click', closeModal);
+      document.getElementById('modalBackdrop').addEventListener('click', e => {
+        if (e.target.id === 'modalBackdrop') closeModal();
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closeModal();
+      });
+    }
+
+    applyTheme();
+    populatePackageSelect();
+    renderHeader();
+    renderKpis();
+    renderPackageChart();
+    renderDonutAndPriorities();
+    renderTable();
+    wireEvents();
+  </script>
+</body>
+</html>
