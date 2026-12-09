@@ -21,19 +21,18 @@ public final class NailServiceMapper {
         option.setDurationMinutes(request.getDurationMinutes());
     }
 
-    /** Monta a lista de opções e gera a URL pública quando há foto. */
-    public static ServiceResponse toResponse(NailService service, String publicUrl) {
+    /** Monta a lista de opções e devolve a URL pública da imagem salva no bucket. */
+    public static ServiceResponse toResponse(NailService service) {
         var options = service.getOptions().stream()
                 .map(option -> new ServiceOptionResponse(option.getId(), option.getType(),
                         option.getPrice(), option.getDurationMinutes()))
                 .toList();
-        String photoUrl = service.getHasPhoto() ? publicUrl + "/catalog/" + service.getId() + "/photo" : null;
         return new ServiceResponse(service.getId(), service.getName(), service.getDescription(),
-                photoUrl, service.isActive(), options, List.of());
+                service.getPhotoUrl(), service.isActive(), options, List.of());
     }
 
-    /** Monta a representação binária utilizada pela rota de imagem. */
-    public static ServicePhotoResponse toPhotoResponse(ServicePhoto photo) {
-        return new ServicePhotoResponse(photo.getContentType(), photo.getContent());
+    /** Monta a resposta da rota de imagem com a URL pública armazenada no banco. */
+    public static ServicePhotoResponse toPhotoResponse(NailService service) {
+        return new ServicePhotoResponse(service.getPhotoUrl());
     }
 }

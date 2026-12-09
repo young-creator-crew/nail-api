@@ -1,6 +1,5 @@
 package school.sptech.nail_api.service;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -11,60 +10,65 @@ import school.sptech.nail_api.exception.ApiException;
 import school.sptech.nail_api.exception.catalog.CatalogServiceNotFoundException;
 import school.sptech.nail_api.exception.catalog.InvalidCatalogPhotoException;
 import school.sptech.nail_api.mapper.NailServiceMapper;
-import school.sptech.nail_api.repository.*;
+import school.sptech.nail_api.repository.NailServiceRepository;
+import school.sptech.nail_api.storage.ServicePhotoStorage;
+import school.sptech.nail_api.storage.StoredPhoto;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** Gerencia o catálogo, as modalidades oferecidas e as imagens enviadas. */
+/** Gerencia o catálogo, as modalidades oferecidas e o envio de imagens ao bucket OCI. */
 @Service
 public class CatalogService {
     /** Dá acesso aos registros e mantém o bloqueio durante alterações. */
     private final NailServiceRepository nailServiceRepository;
-    /** Lê ou grava a imagem separadamente do catálogo. */
-    private final ServicePhotoRepository servicePhotoRepository;
+    /** Integração com o OCI Object Storage para gravar e remover imagens. */
+    private final ServicePhotoStorage servicePhotoStorage;
     /** Consulta o tipo de perfil informado para as operações administrativas. */
     private final UserService userService;
-    private final String publicUrl;
 
-    public CatalogService(NailServiceRepository nailServiceRepository, ServicePhotoRepository servicePhotoRepository,
-                          UserService userService, @Value("${nail.public-url}") String publicUrl) {
+    public CatalogService(
+            NailServiceRepository nailServiceRepository,
+            ServicePhotoStorage servicePhotoStorage,
+            UserService userService) {
         this.nailServiceRepository = nailServiceRepository;
-        this.servicePhotoRepository = servicePhotoRepository;
+        this.servicePhotoStorage = servicePhotoStorage;
         this.userService = userService;
-        this.publicUrl = publicUrl.replaceFirst("/+$", "");
     }
 
     /** Lista apenas os serviços disponíveis para novas reservas. */
     @Transactional(readOnly = true)
     public List<ServiceResponse> listActive() {
         return nailServiceRepository.findAllByActiveTrueOrderById().stream()
-                .map(service -> NailServiceMapper.toResponse(service, publicUrl)).toList();
+                .map(NailServiceMapper::toResponse).toList();
     }
 
-    /** Lista todos os serviços para o perfil administrativo informado. */
+    /** Lista todos os serviços para o perfil administrativo autenticado. */
     @Transactional(readOnly = true)
     public List<ServiceResponse> listAll(Long userId) {
         userService.requireAdministrator(userId);
-        return nailServiceRepository.findAllByOrderById().stream().map(service -> NailServiceMapper.toResponse(service, publicUrl)).toList();
+        return nailServiceRepository.findAllByOrderById().stream()
+                .map(NailServiceMapper::toResponse).toList();
     }
 
-    /** Inclui serviços inativos somente quando o perfil informado é administrativo. */
+    /** Inclui serviços inativos somente quando o perfil autenticado é administrativo. */
     @Transactional(readOnly = true)
     public ServiceResponse get(Long id, Long userId) {
-        return NailServiceMapper.toResponse(findVisible(id, userService.isAdministrator(userId)), publicUrl);
+        return NailServiceMapper.toResponse(findVisible(id, userService.isAdministrator(userId)));
     }
 
-    /** Converte o registro JPA da imagem em um DTO antes de sair do serviço. */
+    /** Retorna a URL pública da foto armazenada no bucket para renderização no frontend. */
     @Transactional(readOnly = true)
     public ServicePhotoResponse getPhoto(Long id, Long userId) {
-        findVisible(id, userService.isAdministrator(userId));
-        return servicePhotoRepository.findById(id).map(NailServiceMapper::toPhotoResponse)
-                .orElseThrow(() -> ApiException.notFound("Service photo not found."));
+        NailService service = findVisible(id, userService.isAdministrator(userId));
+        if (service.getPhotoUrl() == null || service.getPhotoUrl().isBlank()) {
+            throw ApiException.notFound("Service photo not found.");
+        }
+        return NailServiceMapper.toPhotoResponse(service);
     }
 
-    /** Cadastra o serviço e a imagem opcional na mesma transação. */
+    /** Cadastra o serviço e envia a imagem opcional ao bucket OCI. */
     @Transactional
     public ServiceResponse create(Long userId, ServiceRequest request, MultipartFile file) {
         userService.requireAdministrator(userId);
@@ -85,7 +89,7 @@ public class CatalogService {
         lockService(id).setActive(false);
     }
 
-    /** Grava o serviço para obter o ID usado na associação com a foto. */
+    /** Grava o serviço para obter o ID usado na chave do objeto no bucket. */
     private ServiceResponse save(NailService service, ServiceRequest request, MultipartFile file) {
         NailServiceMapper.updateDetails(service, request);
         updateOptions(service, request.getOptions());
@@ -93,7 +97,7 @@ public class CatalogService {
         if (file != null) {
             savePhoto(service, file);
         }
-        return NailServiceMapper.toResponse(service, publicUrl);
+        return NailServiceMapper.toResponse(service);
     }
 
     /** Preserva o ID das opções existentes e substitui a ordem pelo formulário recebido. */
@@ -114,19 +118,29 @@ public class CatalogService {
         service.setOptions(updated);
     }
 
-    /** Verifica o formato a partir do conteúdo e grava a foto separadamente. */
+    /** Verifica a assinatura do arquivo, envia ao bucket OCI e salva chave e URL no banco. */
     private void savePhoto(NailService service, MultipartFile file) {
-        try {
-            byte[] content = file.getBytes();
-            String contentType = detectImageType(content);
-            if (!contentType.equals(file.getContentType())) {
-                throw new InvalidCatalogPhotoException("The uploaded file does not match its declared image type.");
+        byte[] content = readBytes(file);
+        String contentType = detectImageType(content);
+        if (!contentType.equals(file.getContentType())) {
+            throw new InvalidCatalogPhotoException("The uploaded file does not match its declared image type.");
+        }
+        String previousKey = service.getPhotoObjectKey();
+        StoredPhoto stored = servicePhotoStorage.upload(service.getId(), content, contentType);
+        service.setPhotoObjectKey(stored.getObjectKey());
+        service.setPhotoUrl(stored.getUrl());
+        if (previousKey != null && !previousKey.isBlank() && !previousKey.equals(stored.getObjectKey())) {
+            try {
+                servicePhotoStorage.delete(previousKey);
+            } catch (RuntimeException ignored) {
+                // Mantém a nova foto salva caso a remoção assíncrona do objeto anterior falhe.
             }
-            ServicePhoto photo = servicePhotoRepository.findById(service.getId()).orElseGet(() -> new ServicePhoto(null, service, contentType, content));
-            photo.setContentType(contentType);
-            photo.setContent(content);
-            servicePhotoRepository.save(photo);
-            service.setHasPhoto(true);
+        }
+    }
+
+    private byte[] readBytes(MultipartFile file) {
+        try {
+            return file.getBytes();
         } catch (IOException error) {
             throw new InvalidCatalogPhotoException("Unable to read the uploaded image.");
         }

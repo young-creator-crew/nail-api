@@ -1,17 +1,18 @@
 package school.sptech.nail_api.dto.service;
 
-import org.springframework.core.io.ByteArrayResource;
+import io.swagger.v3.oas.annotations.media.Schema;
 
-/** Transporta a foto como recurso binário para o Spring MVC escrever diretamente na resposta. */
-public final class ServicePhotoResponse extends ByteArrayResource {
-    /** Tipo MIME detectado no momento em que a foto foi enviada. */
-    private final String contentType;
+/** Retorna a URL pública da imagem do serviço armazenada no bucket OCI Object Storage. */
+@Schema(description = "URL pública da imagem do serviço armazenada no bucket OCI Object Storage.")
+public final class ServicePhotoResponse {
+    @Schema(description = "URL pública da imagem para renderização no frontend.")
+    private final String photoUrl;
 
-    public ServicePhotoResponse(String contentType, byte[] content) {
-        super(content);
-        this.contentType = contentType;
+    public ServicePhotoResponse(String photoUrl) {
+        this.photoUrl = photoUrl;
     }
 
-    /** Informa ao navegador qual formato de imagem deve ser exibido. */
-    public String getContentType() { return contentType; }
+    public String getPhotoUrl() {
+        return photoUrl;
+    }
 }
