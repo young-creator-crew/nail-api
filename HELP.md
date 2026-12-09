@@ -5,7 +5,7 @@ Backend do Nail Design Studio em Java 21, Spring Boot, MySQL e OCI Object Storag
 
 ## Executar localmente
 
-1. Execute `create-ycc.sql` para criar as tabelas em um esquema `nail_api` vazio. Se o esquema de desenvolvimento já contém tabelas de uma versão anterior e pode ser descartado, recrie o esquema antes de executar o script.
+1. Execute `src/main/resources/create-ycc.sql` para criar as tabelas em um esquema `nail_api` vazio. Se o esquema de desenvolvimento já contém tabelas de uma versão anterior e pode ser descartado, recrie o esquema antes de executar o script.
 2. Copie `.env.example` para `.env`. Preencha as credenciais MySQL e as variáveis `NAIL_OCI_*` do bucket OCI Object Storage. O `.env` é ignorado pelo Git e é lido ao executar pela raiz do workspace ou pela pasta `nail-api`.
 3. Para provisionar o primeiro administrador, informe `NAIL_ADMIN_EMAIL` e `NAIL_ADMIN_PASSWORD` (mínimo 8 caracteres) antes de iniciar. `NAIL_ADMIN_NAME` e `NAIL_ADMIN_PHONE` são opcionais.
 4. Execute `.\mvnw.cmd spring-boot:run` no Windows ou `./mvnw spring-boot:run` em outras plataformas. Para validar o projeto, execute `.\mvnw.cmd verify` ou `./mvnw verify`.
