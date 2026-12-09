@@ -1,6 +1,7 @@
 package school.sptech.nail_api.dto.user;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import school.sptech.nail_api.service.UserService;
 
 /** Dados públicos da própria conta. */
 @Schema(description = "Dados públicos da própria conta.")
@@ -11,7 +12,8 @@ public final class UserResponse {
     private final String name;
     @Schema(description = "E-mail de contato.")
     private final String email;
-    @Schema(description = "Telefone de contato.")
+    @Schema(description = "Telefone de contato no padrão ITU-T E.164.", example = "+5511999999999",
+            pattern = UserService.E164_PHONE_REGEX)
     private final String phone;
     @Schema(description = "Perfil da conta.", allowableValues = {"ADMIN", "CLIENTE"})
     private final String userType;
