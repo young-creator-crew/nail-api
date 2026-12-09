@@ -1,16 +1,16 @@
 <!-- Guia para executar, integrar e verificar a API. -->
 # Nail API
 
-Backend do Nail Design Studio em Java 21, Spring Boot e MySQL. A API inicia na porta 8080. A documentação interativa está em [Swagger UI](http://localhost:8080/swagger-ui/index.html), e o contrato está em [OpenAPI](http://localhost:8080/v3/api-docs).
+Backend do Nail Design Studio em Java 21, Spring Boot, MySQL e OCI Object Storage. A API inicia na porta 8080. A documentação interativa está em [Swagger UI](http://localhost:8080/swagger-ui/index.html), e o contrato está em [OpenAPI](http://localhost:8080/v3/api-docs).
 
 ## Executar localmente
 
 1. Execute `create-ycc.sql` para criar as tabelas em um esquema `nail_api` vazio. Se o esquema de desenvolvimento já contém tabelas de uma versão anterior e pode ser descartado, recrie o esquema antes de executar o script.
-2. Se ainda não houver um `nail-api/.env`, copie `nail-api/.env.example`. Preencha as credenciais de uma conta MySQL com permissões `SELECT`, `INSERT`, `UPDATE` e `DELETE` em `nail_api`. O `.env` é ignorado pelo Git e é lido ao executar pela raiz do workspace ou pela pasta `nail-api`. Use o formato `CHAVE=valor` sem aspas. As mesmas chaves também podem ser configuradas como variáveis de ambiente.
-3. Para provisionar o primeiro administrador, informe `NAIL_ADMIN_EMAIL` antes de iniciar. `NAIL_ADMIN_NAME` define o nome exibido. Consulte o identificador no banco com `SELECT id FROM users WHERE email = 'admin@exemplo.com';`.
+2. Copie `.env.example` para `.env`. Preencha as credenciais MySQL e as variáveis `NAIL_OCI_*` do bucket OCI Object Storage. O `.env` é ignorado pelo Git e é lido ao executar pela raiz do workspace ou pela pasta `nail-api`.
+3. Para provisionar o primeiro administrador, informe `NAIL_ADMIN_EMAIL` e `NAIL_ADMIN_PASSWORD` (mínimo 8 caracteres) antes de iniciar. `NAIL_ADMIN_NAME` e `NAIL_ADMIN_PHONE` são opcionais.
 4. Execute `.\mvnw.cmd spring-boot:run` no Windows ou `./mvnw spring-boot:run` em outras plataformas. Para validar o projeto, execute `.\mvnw.cmd verify` ou `./mvnw verify`.
 
-O CORS permite `localhost:5173` e `127.0.0.1:5173` por padrão. Use `NAIL_CORS_ORIGINS` para informar origens explícitas, separadas por vírgulas. Configure `NAIL_PUBLIC_URL` com a origem pública da API para gerar os links das fotos. O fuso padrão do estúdio é `America/Sao_Paulo`.
+O CORS permite `localhost:5173` e `127.0.0.1:5173` por padrão, aceitando `Content-Type`, `Accept` e `X-User-Id`. O fuso padrão do estúdio é `America/Sao_Paulo`.
 
 ## Testes e cobertura
 
@@ -18,14 +18,11 @@ O CORS permite `localhost:5173` e `127.0.0.1:5173` por padrão. Use `NAIL_CORS_O
 
 ## Contratos HTTP
 
-O cadastro em `POST /api/v1/users` devolve o ID do cliente. A API funciona sem login, senha de conta, token ou cookie de sessão. Informe `X-User-Id` nas operações que precisam selecionar uma conta ou um perfil administrativo. O ID é um dado da requisição e qualquer cliente pode informá-lo. Use esta versão em ambiente local ou controlado.
+A autenticação é simples e validada diretamente no backend e no banco de dados (sem JWT, sem cookie e sem provedor externo): `POST /auth/register` e `POST /auth/login` validam e-mail e senha (BCrypt) no MySQL e retornam `{ id, name, email, phone, userType }` para o frontend salvar em `sessionStorage` e enviar o `id` no cabeçalho `X-User-Id` nas rotas protegidas.
 
-- **Perfil:** `GET`, `PATCH` e `DELETE /api/v1/users/me` usam `X-User-Id` para selecionar a conta. O cadastro público continua criando clientes.
-- **Catálogo:** `/catalog` é o caminho principal. `/services` continua como alias do frontend. Listar os ativos, ver detalhes de um serviço ativo e ler suas fotos são consultas públicas. Para listar todos em `GET /catalog/admin`, criar, editar ou desativar um serviço, informe o ID administrativo. Para criar ou editar, envie a parte `service` como JSON e a parte opcional `foto` como JPEG, PNG ou WebP.
-- **Agenda:** `GET /appointments/availability` é público. `POST /appointments` recebe `userId` no corpo e vincula a reserva a essa conta. Para listar a agenda individual, envie `userId` na query ou `X-User-Id`. Para consultar a agenda global, envie só o cabeçalho com um ID administrativo. Remarcação e cancelamento usam o cabeçalho com o ID vinculado à reserva.
-- **Conclusão:** `PATCH /appointments/{id}/status` recebe o ID administrativo no cabeçalho. Para concluir, envie `COMPLETED` em `status` e informe `finalValue`. Concluir duas vezes com o mesmo valor devolve o atendimento já concluído.
-- **Financeiro e painel:** `GET /finance/revenues`, `GET /finance/summary` e `GET /dashboard/summary` usam o ID administrativo no cabeçalho. As consultas financeiras aceitam `month` e `year`. Por padrão, usam o mês e o ano atuais.
-
-A agenda oferece horários de segunda a sábado às 08:00, 11:00, 14:00 e 17:00. A duração do serviço determina quais horários seguintes continuam livres.
-
-O contrato do frontend em `origin/refactor/frontend-home` ainda aponta para as antigas rotas de login e cadastro. Use o Swagger ou um cliente HTTP para experimentar o novo cadastro e as rotas que recebem `X-User-Id` até que a integração da interface seja atualizada.
+- **Autenticação:** `POST /auth/register` exige `name`, `email`, `password` (8 a 128 caracteres) e `phone` (padrão ITU-T E.164 `^\+[1-9][0-9]{7,14}$`), cria um cliente ativo e devolve `UserResponse` (`201`). `POST /auth/login` valida `email` e `password` de contas ativas no banco e devolve `UserResponse` (`200`) ou `401`.
+- **Perfil:** `GET`, `PATCH` e `DELETE /api/v1/users/me` usam `X-User-Id`. Ao desativar a conta em `DELETE /api/v1/users/me`, todos os agendamentos futuros abertos da conta são cancelados automaticamente e seus horários são liberados.
+- **Catálogo:** `/catalog` é o caminho principal e `/services` funciona como alias. Listar ativos, ver detalhes e consultar a URL da foto de serviços ativos são públicos. Para `GET /catalog/admin`, criar, editar ou desativar serviços, informe `X-User-Id` de um administrador. Imagens (JPEG, PNG ou WebP até 5 MB) são enviadas ao bucket OCI Object Storage; o banco guarda chave e URL pública, e `GET /catalog/{id}/photo` retorna `{ "photoUrl": "..." }`.
+- **Agenda:** `GET /appointments/availability` é público (aceita `excludeAppointmentId` opcional para remarcação). `POST /appointments` aceita `userId` no corpo e/ou `X-User-Id`. `GET /appointments` aceita `X-User-Id` e/ou `userId` (para agenda global, envie apenas `X-User-Id` de um admin). Remarcação e cancelamento usam `X-User-Id` do dono da reserva; a remarcação valida os mesmos horários disponíveis da agenda (segunda a sábado às 08:00, 11:00, 14:00 e 17:00, sem sobreposição).
+- **Conclusão:** `PATCH /appointments/{id}/status` exige `X-User-Id` administrativo. Concluir exige `finalValue` e atendimento já iniciado, criando exatamente uma receita.
+- **Financeiro e painel:** `GET /finance/revenues`, `GET /finance/summary` e `GET /dashboard/summary` exigem `X-User-Id` administrativo. O painel retorna `adminName`, `startDate`, `endDate`, `kpis` (`totalAppointments`, `completedAppointments`, `completedRevenue`, `cancelledAppointments`, `previousCancelledAppointments`, `cancellationRate`, `averageTicket`) e `appointmentsByDay` (`date`, `created`, `completed`, `cancelled`).
