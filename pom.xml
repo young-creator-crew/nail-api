@@ -49,6 +49,17 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
+		<!-- Fornece BCryptPasswordEncoder para hash seguro de senhas no banco. -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-crypto</artifactId>
+		</dependency>
+		<!-- Spring integra-se automaticamente ao OCI Object Storage usando application.properties -->
+		<dependency>
+			<groupId>com.oracle.cloud.spring</groupId>
+			<artifactId>spring-cloud-oci-starter-storage</artifactId>
+			<version>2.0.3</version>
+		</dependency>
 		<!-- Gera a especificação OpenAPI e disponibiliza o Swagger UI. -->
 		<dependency>
 			<groupId>org.springdoc</groupId>

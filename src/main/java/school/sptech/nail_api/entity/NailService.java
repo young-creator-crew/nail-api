@@ -17,9 +17,12 @@ public class NailService {
     /** Controla a exibição pública e a aceitação de novas reservas. */
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
-    /** Permite gerar o link da imagem sem ler seu conteúdo binário. */
-    @Column(nullable = false)
-    private boolean hasPhoto;
+    /** Chave do objeto armazenado no bucket OCI Object Storage. */
+    @Column(name = "photo_object_key", length = 255)
+    private String photoObjectKey;
+    /** URL pública da imagem no bucket para renderização direta no frontend. */
+    @Column(name = "photo_url", length = 1000)
+    private String photoUrl;
     /** Modalidades em ordem de exibição. As removidas deixam de compor o catálogo. */
     @OneToMany(mappedBy = "service", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("displayOrder")
@@ -34,13 +37,15 @@ public class NailService {
             String name,
             String description,
             boolean active,
-            boolean hasPhoto,
+            String photoObjectKey,
+            String photoUrl,
             List<ServiceOption> options) {
         this.id = id;
         this.name = name;
         this.description = description;
         this.active = active;
-        this.hasPhoto = hasPhoto;
+        this.photoObjectKey = photoObjectKey;
+        this.photoUrl = photoUrl;
         this.options.addAll(options);
     }
 
@@ -60,9 +65,13 @@ public class NailService {
 
     public void setActive(boolean active) { this.active = active; }
 
-    public boolean getHasPhoto() { return hasPhoto; }
+    public String getPhotoObjectKey() { return photoObjectKey; }
 
-    public void setHasPhoto(boolean hasPhoto) { this.hasPhoto = hasPhoto; }
+    public void setPhotoObjectKey(String photoObjectKey) { this.photoObjectKey = photoObjectKey; }
+
+    public String getPhotoUrl() { return photoUrl; }
+
+    public void setPhotoUrl(String photoUrl) { this.photoUrl = photoUrl; }
 
     public List<ServiceOption> getOptions() { return List.copyOf(options); }
 

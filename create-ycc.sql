@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
     account_name VARCHAR(100) NOT NULL,
     email VARCHAR(255) NOT NULL,
     phone VARCHAR(20),
+    password_hash VARCHAR(100) NOT NULL,
     account_role VARCHAR(16) NOT NULL DEFAULT 'CLIENT',
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT uq_users_email UNIQUE (email),
@@ -16,13 +17,14 @@ CREATE TABLE IF NOT EXISTS users (
     CONSTRAINT chk_users_role CHECK (account_role IN ('ADMIN', 'CLIENT'))
 );
 
--- Catálogo, modalidades ordenadas e imagem opcional armazenada separadamente.
+-- Catálogo, modalidades ordenadas e referência da imagem armazenada no OCI Object Storage.
 CREATE TABLE IF NOT EXISTS nail_services (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     service_name VARCHAR(100) NOT NULL,
     service_description VARCHAR(500) NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    has_photo BOOLEAN NOT NULL DEFAULT FALSE,
+    photo_object_key VARCHAR(255),
+    photo_url VARCHAR(1000),
     CONSTRAINT chk_services_name CHECK (CHAR_LENGTH(TRIM(service_name)) > 0)
 );
 
@@ -37,13 +39,6 @@ CREATE TABLE IF NOT EXISTS service_options (
     CONSTRAINT chk_options_type CHECK (option_kind IN ('APLICACAO', 'MANUTENCAO')),
     CONSTRAINT chk_options_price CHECK (price >= 0),
     CONSTRAINT chk_options_duration CHECK (duration_minutes BETWEEN 1 AND 1440)
-);
-
-CREATE TABLE IF NOT EXISTS service_photos (
-    service_id BIGINT PRIMARY KEY,
-    content_type VARCHAR(32) NOT NULL,
-    image_data MEDIUMBLOB NOT NULL,
-    CONSTRAINT fk_photos_service FOREIGN KEY (service_id) REFERENCES nail_services (id)
 );
 
 -- Linha fixa usada para serializar alterações da agenda e evitar reservas sobrepostas.

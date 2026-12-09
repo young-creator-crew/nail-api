@@ -33,5 +33,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(LocalDateTime start, LocalDateTime end);
 
+    List<Appointment> findByCancelledAtGreaterThanEqualAndCancelledAtLessThan(LocalDateTime start, LocalDateTime end);
+
     long countByCancelledAtGreaterThanEqualAndCancelledAtLessThan(LocalDateTime start, LocalDateTime end);
 }

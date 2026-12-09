@@ -20,9 +20,13 @@ public class UserAccount {
     @Column(nullable = false, unique = true)
     private String email;
 
-    /** Número de contato, opcional e exclusivo quando informado. */
+    /** Número de contato, exclusivo quando informado. */
     @Column(unique = true, length = 20)
     private String phone;
+
+    /** Hash BCrypt da senha da conta. */
+    @Column(name = "password_hash", nullable = false, length = 100)
+    private String passwordHash;
 
     /** Tipo de perfil atribuído pelo cadastro ou pelo provisionamento administrativo. */
     @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -42,12 +46,14 @@ public class UserAccount {
             String name,
             String email,
             String phone,
+            String passwordHash,
             UserRole role,
             boolean active) {
         this.id = id;
         this.name = name;
         this.email = email;
         this.phone = phone;
+        this.passwordHash = passwordHash;
         this.role = role;
         this.active = active;
     }
@@ -67,6 +73,10 @@ public class UserAccount {
     public String getPhone() { return phone; }
 
     public void setPhone(String phone) { this.phone = phone; }
+
+    public String getPasswordHash() { return passwordHash; }
+
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
 
     public UserRole getRole() { return role; }
 
