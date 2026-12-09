@@ -7,10 +7,10 @@ import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-/** Dados para reservar um horário em nome da conta indicada. */
-@Schema(description = "Dados para reservar um horário em nome da conta indicada.")
+/** Dados para reservar um horário para a conta autenticada. */
+@Schema(description = "Dados para reservar um horário para a conta autenticada.")
 public final class AppointmentRequest {
-    @Schema(description = "Identificador da conta que ficará vinculada à reserva.") @NotNull @Positive
+    @Schema(description = "Identificador opcional da conta; quando informado deve corresponder ao usuário autenticado.") @Positive
     private final Long userId;
     @NotNull @Positive
     private final Long serviceId;

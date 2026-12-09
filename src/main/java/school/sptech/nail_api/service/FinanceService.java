@@ -19,6 +19,8 @@ import java.util.stream.Collectors;
 @Service
 @Transactional(readOnly = true)
 public class FinanceService {
+    private static final BigDecimal HUNDRED = new BigDecimal("100.00");
+
     /** Fonte dos valores finais registrados na conclusão. */
     private final RevenueRepository revenueRepository;
     /** Fonte dos eventos de criação e cancelamento exibidos no painel. */
@@ -39,8 +41,7 @@ public class FinanceService {
     public List<RevenueResponse> list(Long userId, Integer month, Integer year) {
         userService.requireAdministrator(userId);
         YearMonth period = resolveMonth(month, year);
-        /** Consulta as receitas da data inicial até o início do dia final, que é exclusivo. */
-    return findRevenue(period.atDay(1), period.plusMonths(1).atDay(1)).stream().map(RevenueMapper::toResponse).toList();
+        return findRevenue(period.atDay(1), period.plusMonths(1).atDay(1)).stream().map(RevenueMapper::toResponse).toList();
     }
 
     /** Soma os valores finais do mês e conta os registros usados no cálculo. */
@@ -62,20 +63,56 @@ public class FinanceService {
         }
         LocalDate exclusiveEnd = end.plusDays(1);
         List<Revenue> records = findRevenue(start, exclusiveEnd);
-        var createdByDay = appointmentRepository.findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(
-                        start.atStartOfDay(), exclusiveEnd.atStartOfDay()).stream()
+        List<Appointment> createdRecords = appointmentRepository
+                .findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(start.atStartOfDay(), exclusiveEnd.atStartOfDay());
+        List<Appointment> cancelledRecords = appointmentRepository
+                .findByCancelledAtGreaterThanEqualAndCancelledAtLessThan(start.atStartOfDay(), exclusiveEnd.atStartOfDay());
+
+        var createdByDay = createdRecords.stream()
                 .collect(Collectors.groupingBy(item -> item.getCreatedAt().toLocalDate(), Collectors.counting()));
         var completedByDay = records.stream()
                 .collect(Collectors.groupingBy(item -> item.getCompletedAt().toLocalDate(), Collectors.counting()));
-        var daily = start.datesUntil(exclusiveEnd).map(day -> new DashboardResponse.DailyEntry(day,
-                createdByDay.getOrDefault(day, 0L), completedByDay.getOrDefault(day, 0L))).toList();
-        long cancelled = appointmentRepository.countByCancelledAtGreaterThanEqualAndCancelledAtLessThan(
-                start.atStartOfDay(), exclusiveEnd.atStartOfDay());
+        var cancelledByDay = cancelledRecords.stream()
+                .collect(Collectors.groupingBy(item -> item.getCancelledAt().toLocalDate(), Collectors.counting()));
+
+        var daily = start.datesUntil(exclusiveEnd).map(day -> new DashboardResponse.DailyEntry(
+                day,
+                createdByDay.getOrDefault(day, 0L),
+                completedByDay.getOrDefault(day, 0L),
+                cancelledByDay.getOrDefault(day, 0L)
+        )).toList();
+
+        long totalCreated = createdRecords.size();
+        long cancelled = cancelledRecords.size();
         long previousCancelled = appointmentRepository.countByCancelledAtGreaterThanEqualAndCancelledAtLessThan(
                 start.minusDays(days).atStartOfDay(), start.atStartOfDay());
-        BigDecimal average = records.isEmpty() ? BigDecimal.ZERO
-                : total(records).divide(BigDecimal.valueOf(records.size()), 2, RoundingMode.HALF_UP);
-        return new DashboardResponse(adminName, cancelled, previousCancelled, records.size(), average, daily);
+        BigDecimal completedRevenue = total(records);
+        BigDecimal average = records.isEmpty() ? BigDecimal.ZERO.setScale(2)
+                : completedRevenue.divide(BigDecimal.valueOf(records.size()), 2, RoundingMode.HALF_UP);
+        BigDecimal cancellationRate = computeCancellationRate(cancelled, totalCreated);
+
+        var kpis = new DashboardResponse.Kpis(
+                totalCreated,
+                records.size(),
+                completedRevenue,
+                cancelled,
+                previousCancelled,
+                cancellationRate,
+                average);
+        return new DashboardResponse(adminName, start, end, kpis, daily);
+    }
+
+    /** Calcula o percentual de cancelamento no período limitado ao intervalo 0.00..100.00. */
+    private BigDecimal computeCancellationRate(long cancelled, long totalCreated) {
+        if (cancelled == 0) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+        if (totalCreated == 0 || cancelled >= totalCreated) {
+            return HUNDRED;
+        }
+        return BigDecimal.valueOf(cancelled)
+                .multiply(BigDecimal.valueOf(100))
+                .divide(BigDecimal.valueOf(totalCreated), 2, RoundingMode.HALF_UP);
     }
 
     /** Preenche o mês e o ano omitidos usando o relógio do estúdio. */

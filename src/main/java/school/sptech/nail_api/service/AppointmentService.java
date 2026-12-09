@@ -55,11 +55,11 @@ public class AppointmentService {
         if (actorId == null) {
             throw ApiException.badRequest("Provide X-User-Id or userId to list appointments.");
         }
-        if (userId != null && !userId.equals(actorId)) {
+        UserAccount actor = userService.requireActive(actorId);
+        if (actor.getRole() != UserRole.ADMIN && userId != null && !userId.equals(actorId)) {
             throw ApiException.forbidden("The requested user does not match X-User-Id.");
         }
-        UserAccount actor = userService.requireActive(actorId);
-        Long filter = actor.getRole() == UserRole.ADMIN && userId == null ? null : actorId;
+        Long filter = actor.getRole() == UserRole.ADMIN ? userId : actorId;
         LocalDateTime now = LocalDateTime.now(clock);
         var results = switch (view) {
             case "upcoming" -> appointmentRepository.findUpcoming(filter, now, OPEN_STATUSES);
@@ -69,9 +69,12 @@ public class AppointmentService {
         return results.stream().map(AppointmentMapper::toResponse).toList();
     }
 
-    /** Exclui dias passados e domingos. Oferece apenas horários futuros que comportam a duração da opção sem sobreposição. */
+    /**
+     * Exclui dias passados e domingos. Oferece apenas horários futuros que comportam a duração da opção sem sobreposição.
+     * Permite ignorar uma reserva específica ao consultar horários disponíveis para remarcação.
+     */
     @Transactional(readOnly = true)
-    public AvailabilityResponse availability(Long serviceId, Long optionId, LocalDate date) {
+    public AvailabilityResponse availability(Long serviceId, Long optionId, LocalDate date, Long excludeAppointmentId) {
         NailService service = nailServiceRepository.findById(serviceId).filter(NailService::isActive)
                 .orElseThrow(() -> new CatalogServiceNotFoundException("Active service not found."));
         ServiceOption option = selectOption(service, optionId);
@@ -85,17 +88,25 @@ public class AppointmentService {
         List<String> times = START_TIMES.stream().filter(time -> {
             LocalDateTime start = date.atTime(time);
             LocalDateTime end = start.plusMinutes(option.getDurationMinutes());
-            return start.isAfter(now) && busy.stream().noneMatch(item ->
-                    item.getStartAt().isBefore(end) && item.getEndAt().isAfter(start));
+            return start.isAfter(now) && busy.stream()
+                    .filter(item -> excludeAppointmentId == null || !excludeAppointmentId.equals(item.getId()))
+                    .noneMatch(item -> item.getStartAt().isBefore(end) && item.getEndAt().isAfter(start));
         }).map(time -> time.format(AppointmentMapper.TIME_FORMAT)).toList();
         return new AvailabilityResponse(times);
     }
 
     /** Bloqueia a agenda para serializar reservas concorrentes. Guarda o nome e o preço da modalidade no momento da contratação. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public AppointmentResponse create(AppointmentRequest request) {
+    public AppointmentResponse create(Long requestedBy, AppointmentRequest request) {
+        Long actorId = requestedBy == null ? request.getUserId() : requestedBy;
+        if (actorId == null) {
+            throw ApiException.badRequest("Provide X-User-Id or userId to create an appointment.");
+        }
+        if (request.getUserId() != null && !request.getUserId().equals(actorId)) {
+            throw ApiException.forbidden("The requested user does not match X-User-Id.");
+        }
         lockCalendar();
-        UserAccount client = userService.lockActiveUser(request.getUserId());
+        UserAccount client = userService.lockActiveUser(actorId);
         NailService service = lockActiveService(request.getServiceId());
         ServiceOption option = selectOption(service, request.getOptionId());
         var appointment = new Appointment(null, client, service, null, null, LocalDateTime.now(clock),
@@ -104,7 +115,7 @@ public class AppointmentService {
         return AppointmentMapper.toResponse(appointmentRepository.save(appointment));
     }
 
-    /** Permite remarcar uma reserva futura da própria conta. Preserva os dados contratados quando a modalidade permanece a mesma. */
+    /** Permite remarcar uma reserva futura da própria conta somente para horários disponíveis da agenda. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentResponse reschedule(Long userId, Long id, RescheduleRequest request) {
         lockCalendar();
@@ -218,7 +229,7 @@ public class AppointmentService {
 
     /** Carrega a reserva pelo identificador ou informa que ela não existe. */
     private Appointment find(Long id) {
-        return appointmentRepository.findById(id).orElseThrow(() -> new AppointmentNotFoundException());
+        return appointmentRepository.findById(id).orElseThrow(AppointmentNotFoundException::new);
     }
 
     /** Bloqueia o serviço durante a reserva e exige que ele esteja ativo. */

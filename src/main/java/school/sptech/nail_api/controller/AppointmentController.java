@@ -31,7 +31,7 @@ public class AppointmentController {
 
     /** Separa a agenda individual da consulta global pelo perfil indicado. */
     @Operation(summary = "Listar reservas e histórico",
-            description = "Para a consulta global, informe o ID administrativo no cabeçalho e omita userId.")
+            description = "Para a consulta global, informe o ID administrativo em X-User-Id e omita userId.")
     @GetMapping
     public ResponseEntity<List<AppointmentResponse>> list(
             @Parameter(description = "Identificador do perfil que solicita a consulta.")
@@ -45,37 +45,46 @@ public class AppointmentController {
     }
 
     /** Retorna a lista de inícios disponíveis para a duração do serviço escolhido. */
-    @Operation(summary = "Consultar horários disponíveis", description = "Retorna os horários livres em formato HH:mm.")
+    @Operation(summary = "Consultar horários disponíveis",
+            description = "Retorna os horários livres em formato HH:mm. Informe excludeAppointmentId ao remarcar.")
     @GetMapping("/availability")
-    public ResponseEntity<AvailabilityResponse> availability(@RequestParam @Positive Long serviceId,
+    public ResponseEntity<AvailabilityResponse> availability(
+            @RequestParam @Positive Long serviceId,
             @RequestParam(required = false) @Positive Long optionId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return ResponseEntity.ok(appointmentService.availability(serviceId, optionId, date));
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Parameter(description = "Reserva opcional a desconsiderar no cálculo de sobreposição (remarcação).")
+            @RequestParam(required = false) @Positive Long excludeAppointmentId) {
+        return ResponseEntity.ok(appointmentService.availability(serviceId, optionId, date, excludeAppointmentId));
     }
 
-    /** Associa a reserva à conta do DTO e devolve o resultado com status 201. */
+    /** Associa a reserva à conta informada e devolve o resultado com status 201. */
     @Operation(summary = "Criar uma reserva para a conta informada")
     @ApiResponse(responseCode = "201", description = "Reserva efetuada.")
     @ApiResponse(responseCode = "409", description = "Horário sobreposto a outra reserva.")
     @PostMapping
-    public ResponseEntity<AppointmentResponse> create(@Valid @RequestBody AppointmentRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.create(request));
+    public ResponseEntity<AppointmentResponse> create(
+            @RequestHeader(value = "X-User-Id", required = false) @Positive Long requestedBy,
+            @Valid @RequestBody AppointmentRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.create(requestedBy, request));
     }
 
-    /** Altera o intervalo de uma reserva vinculada à conta informada. */
+    /** Altera o intervalo de uma reserva vinculada à conta informada somente para horários disponíveis. */
     @Operation(summary = "Remarcar uma reserva da conta informada")
     @ApiResponse(responseCode = "409", description = "Reserva indisponível para alteração ou intervalo ocupado.")
     @PatchMapping("/{id}/reschedule")
-    public ResponseEntity<AppointmentResponse> reschedule(@RequestHeader("X-User-Id") @Positive Long userId,
-            @PathVariable @Positive Long id, @Valid @RequestBody RescheduleRequest request) {
+    public ResponseEntity<AppointmentResponse> reschedule(
+            @RequestHeader("X-User-Id") @Positive Long userId,
+            @PathVariable @Positive Long id,
+            @Valid @RequestBody RescheduleRequest request) {
         return ResponseEntity.ok(appointmentService.reschedule(userId, id, request));
     }
 
     /** Retorna o agendamento com o estado de cancelamento aplicado. */
     @Operation(summary = "Cancelar uma reserva da conta informada")
     @PatchMapping("/{id}/cancel")
-    public ResponseEntity<AppointmentResponse> cancel(@RequestHeader("X-User-Id") @Positive Long userId,
-                                                      @PathVariable @Positive Long id) {
+    public ResponseEntity<AppointmentResponse> cancel(
+            @RequestHeader("X-User-Id") @Positive Long userId,
+            @PathVariable @Positive Long id) {
         return ResponseEntity.ok(appointmentService.cancel(userId, id));
     }
 
@@ -85,8 +94,10 @@ public class AppointmentController {
     @ApiResponse(responseCode = "403", description = "Perfil administrativo obrigatório.")
     @ApiResponse(responseCode = "409", description = "Alteração incompatível com o estado ou horário atual.")
     @PatchMapping("/{id}/status")
-    public ResponseEntity<AppointmentResponse> changeStatus(@RequestHeader("X-User-Id") @Positive Long userId,
-            @PathVariable @Positive Long id, @Valid @RequestBody AppointmentStatusRequest request) {
+    public ResponseEntity<AppointmentResponse> changeStatus(
+            @RequestHeader("X-User-Id") @Positive Long userId,
+            @PathVariable @Positive Long id,
+            @Valid @RequestBody AppointmentStatusRequest request) {
         return ResponseEntity.ok(appointmentService.changeStatus(userId, id, request));
     }
 }
