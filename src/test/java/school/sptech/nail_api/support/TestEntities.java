@@ -15,11 +15,12 @@ public final class TestEntities {
     private TestEntities() {}
 
     public static UserAccount account(long id, UserRole role) {
-        return new UserAccount(id, "User " + id, "user" + id + "@example.test", null, role, true);
+        return new UserAccount(id, "User " + id, "user" + id + "@example.test", "+55119000000" + String.format("%02d", id),
+                "$2a$10$hashedpassword", role, true);
     }
 
     public static NailService service(long id, int duration) {
-        var service = new NailService(id, "Manicure", "Descrição", true, false, java.util.List.of());
+        var service = new NailService(id, "Manicure", "Descrição", true, null, null, java.util.List.of());
         service.setOptions(java.util.List.of(new ServiceOption(id * 10, service, "APLICACAO", PRICE, duration, 0)));
         return service;
     }

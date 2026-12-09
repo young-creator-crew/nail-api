@@ -2,8 +2,8 @@ package school.sptech.nail_api.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 import school.sptech.nail_api.dto.service.*;
@@ -11,7 +11,9 @@ import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.exception.ApiException;
 import school.sptech.nail_api.exception.catalog.CatalogServiceNotFoundException;
 import school.sptech.nail_api.exception.catalog.InvalidCatalogPhotoException;
-import school.sptech.nail_api.repository.*;
+import school.sptech.nail_api.repository.NailServiceRepository;
+import school.sptech.nail_api.storage.ServicePhotoStorage;
+import school.sptech.nail_api.storage.StoredPhoto;
 
 import java.io.IOException;
 import java.util.*;
@@ -19,15 +21,16 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static school.sptech.nail_api.support.TestEntities.*;
 
-/** Exercita as modalidades, as regras de visibilidade e os formatos de imagem. */
+/** Exercita as modalidades, as regras de visibilidade e o armazenamento de imagens no OCI. */
 class CatalogServiceTest {
     private final NailServiceRepository services = mock(NailServiceRepository.class);
-    private final ServicePhotoRepository photos = mock(ServicePhotoRepository.class);
+    private final ServicePhotoStorage photoStorage = mock(ServicePhotoStorage.class);
     private final UserService users = mock(UserService.class);
-    private final CatalogService catalog = new CatalogService(services, photos, users, "http://localhost:8080/");
+    private final CatalogService catalog = new CatalogService(services, photoStorage, users);
     private final NailService manicure = service(2, 60);
 
     @Test
@@ -80,21 +83,24 @@ class CatalogServiceTest {
 
     @ParameterizedTest
     @MethodSource("imageFormats")
-    void storesAndReturnsSupportedImageFormats(String mimeType, byte[] bytes) {
+    void uploadsToOciBucketReturnsPublicUrlAndDeletesPreviousObjectOnReplace(String mimeType, byte[] bytes) {
         when(services.lockById(2L)).thenReturn(Optional.of(manicure));
         when(services.findById(2L)).thenReturn(Optional.of(manicure));
+        String firstUrl = "https://objectstorage.sa-saopaulo-1.oraclecloud.com/n/ns/b/bucket/o/services/2/first.img";
+        String secondUrl = "https://objectstorage.sa-saopaulo-1.oraclecloud.com/n/ns/b/bucket/o/services/2/second.img";
+        when(photoStorage.upload(eq(2L), eq(bytes), eq(mimeType)))
+                .thenReturn(new StoredPhoto("services/2/first.img", firstUrl))
+                .thenReturn(new StoredPhoto("services/2/second.img", secondUrl));
+
         var output = catalog.update(9L, 2L, request(20L, null),
                 new MockMultipartFile("foto", "example", mimeType, bytes));
-        assertThat(output.getPhotoUrl()).isEqualTo("http://localhost:8080/catalog/2/photo");
+        assertThat(output.getPhotoUrl()).isEqualTo(firstUrl);
+        assertThat(catalog.getPhoto(2L, null).getPhotoUrl()).isEqualTo(firstUrl);
 
-        var stored = org.mockito.ArgumentCaptor.forClass(ServicePhoto.class);
-        verify(photos).save(stored.capture());
-        when(photos.findById(2L)).thenReturn(Optional.of(stored.getValue()));
-        var photo = catalog.getPhoto(2L, null);
-        assertThat(photo.getContentType()).isEqualTo(mimeType);
-        assertThat(photo.getByteArray()).isEqualTo(bytes);
-        catalog.update(9L, 2L, request(20L, null), new MockMultipartFile("foto", "new", mimeType, bytes));
-        verify(photos, times(2)).save(same(stored.getValue()));
+        var replaced = catalog.update(9L, 2L, request(20L, null),
+                new MockMultipartFile("foto", "new", mimeType, bytes));
+        assertThat(replaced.getPhotoUrl()).isEqualTo(secondUrl);
+        verify(photoStorage).delete("services/2/first.img");
     }
 
     @Test
@@ -112,7 +118,7 @@ class CatalogServiceTest {
         when(unreadable.getBytes()).thenThrow(new IOException("unreadable"));
         assertThatThrownBy(() -> catalog.update(9L, 2L, request(20L, null), unreadable))
                 .isInstanceOf(InvalidCatalogPhotoException.class).hasMessage("Unable to read the uploaded image.");
-        verify(photos, never()).save(any());
+        verify(photoStorage, never()).upload(any(), any(), any());
     }
 
     private static Stream<Arguments> imageFormats() {

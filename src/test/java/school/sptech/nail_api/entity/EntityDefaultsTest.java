@@ -11,7 +11,8 @@ class EntityDefaultsTest {
         assertThat(new Appointment().getStatus()).isEqualTo(AppointmentStatus.SCHEDULED);
         assertThat(new UserAccount().isActive()).isTrue();
         assertThat(new Revenue().getId()).isNull();
-        assertThat(new ServicePhoto().getContent()).isNull();
+        assertThat(new NailService().isActive()).isTrue();
+        assertThat(new NailService().getPhotoUrl()).isNull();
         assertThat(new ServiceOption().getId()).isNull();
     }
 }

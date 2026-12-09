@@ -54,7 +54,7 @@ class AppointmentServiceTest {
         when(reservations.findUpcoming(1L, NOW, Set.of(SCHEDULED, CONFIRMED))).thenReturn(List.of(future));
         when(reservations.findHistory(null, NOW, Set.of(SCHEDULED, CONFIRMED))).thenReturn(List.of(past));
 
-        var personal = agenda.list(null, 1L, "upcoming").getFirst();
+        var personal = agenda.list(1L, 1L, "upcoming").getFirst();
         assertThat(personal.getId()).isEqualTo(3L);
         assertThat(personal.getUserId()).isEqualTo(1L);
         assertThat(personal.getClientName()).isEqualTo(client.getName());
@@ -63,29 +63,31 @@ class AppointmentServiceTest {
         assertThat(personal.getTime()).isEqualTo("08:00");
         assertThat(agenda.list(9L, null, "history")).extracting(AppointmentResponse::getId).containsExactly(4L);
         assertThatThrownBy(() -> agenda.list(null, null, "upcoming")).isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> agenda.list(1L, 9L, "upcoming")).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> agenda.list(1L, 9L, "upcoming"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
         assertThatThrownBy(() -> agenda.list(1L, 1L, "invalid")).isInstanceOf(ApiException.class);
     }
 
     @Test
-    void availabilityOmitsPastDaysAndOverlappingSlots() {
+    void availabilityOmitsPastDaysOverlappingSlotsAndSupportsExcludingSelf() {
         when(reservations.findByStatusInAndStartAtLessThanAndEndAtGreaterThan(anySet(), any(), any()))
                 .thenReturn(List.of(future));
 
-        assertThat(agenda.availability(2L, 20L, TODAY).getTimes()).containsExactly("11:00", "14:00", "17:00");
-        assertThat(agenda.availability(2L, null, TODAY.minusDays(2)).getTimes()).isEmpty();
-        assertThat(agenda.availability(2L, null, TODAY.plusDays(6)).getTimes()).isEmpty();
-        assertThatThrownBy(() -> agenda.availability(2L, 999L, TODAY)).isInstanceOf(ApiException.class)
+        assertThat(agenda.availability(2L, 20L, TODAY, null).getTimes()).containsExactly("11:00", "14:00", "17:00");
+        assertThat(agenda.availability(2L, 20L, TODAY, 3L).getTimes()).containsExactly("08:00", "11:00", "14:00", "17:00");
+        assertThat(agenda.availability(2L, null, TODAY.minusDays(2), null).getTimes()).isEmpty();
+        assertThat(agenda.availability(2L, null, TODAY.plusDays(6), null).getTimes()).isEmpty();
+        assertThatThrownBy(() -> agenda.availability(2L, 999L, TODAY, null)).isInstanceOf(ApiException.class)
                 .hasMessage("Service option not found.");
         manicure.setActive(false);
-        assertThatThrownBy(() -> agenda.availability(2L, null, TODAY)).isInstanceOf(CatalogServiceNotFoundException.class)
+        assertThatThrownBy(() -> agenda.availability(2L, null, TODAY, null)).isInstanceOf(CatalogServiceNotFoundException.class)
                 .hasMessage("Active service not found.");
     }
 
     @Test
     void createsAfterAcquiringTheCalendarLockAndKeepsContractedPrice() {
         when(reservations.save(any(Appointment.class))).thenAnswer(call -> call.getArgument(0));
-        var result = agenda.create(new AppointmentRequest(1L, 2L, 20L, TODAY, firstSlot));
+        var result = agenda.create(1L, new AppointmentRequest(null, 2L, 20L, TODAY, firstSlot));
 
         assertThat(result.getStatusCode()).isEqualTo(SCHEDULED);
         assertThat(result.getStatus()).isEqualTo("Agendado");
@@ -98,26 +100,40 @@ class AppointmentServiceTest {
     }
 
     @Test
-    void rejectsOverlappingAndInvalidReservations() {
+    void rejectsOverlappingMismatchedUserAndInvalidReservations() {
         when(reservations.findByStatusInAndStartAtLessThanAndEndAtGreaterThan(anySet(), any(), any()))
                 .thenReturn(List.of(future));
-        assertThatThrownBy(() -> agenda.create(new AppointmentRequest(1L, 2L, null, TODAY, firstSlot)))
+        assertThatThrownBy(() -> agenda.create(null, new AppointmentRequest(null, 2L, null, TODAY, firstSlot)))
+                .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> agenda.create(1L, new AppointmentRequest(2L, 2L, null, TODAY, firstSlot)))
+                .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> agenda.create(1L, new AppointmentRequest(1L, 2L, null, TODAY, firstSlot)))
                 .isInstanceOfSatisfying(AppointmentConflictException.class, error -> assertThat(error.getStatus()).isEqualTo(HttpStatus.CONFLICT));
-        assertThatThrownBy(() -> agenda.create(new AppointmentRequest(1L, 2L, null, TODAY, LocalTime.NOON)))
+        assertThatThrownBy(() -> agenda.create(1L, new AppointmentRequest(1L, 2L, null, TODAY, LocalTime.NOON)))
                 .isInstanceOf(ApiException.class).hasMessageContaining("Monday through Saturday");
-        assertThatThrownBy(() -> agenda.create(new AppointmentRequest(1L, 2L, null, TODAY.minusDays(2), firstSlot)))
+        assertThatThrownBy(() -> agenda.create(1L, new AppointmentRequest(1L, 2L, null, TODAY.minusDays(2), firstSlot)))
                 .isInstanceOf(ApiException.class).hasMessageContaining("in the future");
-        assertThatThrownBy(() -> agenda.create(new AppointmentRequest(1L, 999L, null, TODAY, firstSlot)))
+        assertThatThrownBy(() -> agenda.create(1L, new AppointmentRequest(1L, 999L, null, TODAY, firstSlot)))
                 .isInstanceOf(CatalogServiceNotFoundException.class).hasMessage("Active service not found.");
         verify(reservations, never()).save(any());
     }
 
     @Test
-    void reschedulesKeepingTheOriginalPriceOrUsingTheNewOption() {
+    void reschedulesOnlyToAvailableSlotsKeepingOriginalPriceOrUsingNewOption() {
+        var otherBooking = appointment(99, account(5, UserRole.CLIENT), manicure, TODAY.atTime(14, 0));
+        when(reservations.findByStatusInAndStartAtLessThanAndEndAtGreaterThan(anySet(), any(), any()))
+                .thenReturn(List.of(future, otherBooking));
+
+        assertThatThrownBy(() -> agenda.reschedule(1L, 3L, new RescheduleRequest(null, null, TODAY, LocalTime.of(10, 30))))
+                .isInstanceOf(ApiException.class).hasMessageContaining("Monday through Saturday");
+        assertThatThrownBy(() -> agenda.reschedule(1L, 3L, new RescheduleRequest(null, null, TODAY, LocalTime.of(14, 0))))
+                .isInstanceOf(AppointmentConflictException.class);
+
         when(reservations.findByStatusInAndStartAtLessThanAndEndAtGreaterThan(anySet(), any(), any()))
                 .thenReturn(List.of(future));
         var unchanged = agenda.reschedule(1L, 3L, new RescheduleRequest(null, null, TODAY, firstSlot));
         assertThat(unchanged.getPrice()).isEqualTo(PRICE);
+
         var other = service(6, 90);
         other.getOptions().getFirst().setType("MANUTENCAO");
         other.getOptions().getFirst().setPrice(new BigDecimal("80.00"));

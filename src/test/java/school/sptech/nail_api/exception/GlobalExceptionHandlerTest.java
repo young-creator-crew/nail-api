@@ -10,7 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import school.sptech.nail_api.dto.user.RegisterRequest;
-
+import school.sptech.nail_api.exception.user.InvalidCredentialsException;
 import school.sptech.nail_api.exception.user.UserAlreadyExistsException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,11 +26,15 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody().getMessage()).isEqualTo("The record already exists.");
         assertThat(response.getBody().getDetails()).isEmpty();
+
+        var unauthorized = handler.handleBusinessError(new InvalidCredentialsException());
+        assertThat(unauthorized.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(unauthorized.getBody().getMessage()).isEqualTo("Invalid email or password.");
     }
 
     @Test
     void showsTheRejectedFieldWithoutIncludingTheInputValue() {
-        var validation = new BeanPropertyBindingResult(new RegisterRequest("", null, null), "request");
+        var validation = new BeanPropertyBindingResult(new RegisterRequest("", null, null, null), "request");
         validation.addError(new FieldError("request", "name", "must not be blank"));
         var error = new MethodArgumentNotValidException(mock(MethodParameter.class), validation);
         var response = handler.handleInvalidBody(error);

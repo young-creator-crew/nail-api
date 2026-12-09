@@ -4,6 +4,7 @@ import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import school.sptech.nail_api.entity.*;
 import school.sptech.nail_api.repository.UserRepository;
@@ -18,13 +19,17 @@ import static school.sptech.nail_api.support.TestEntities.account;
 /** Verifica o relógio, as origens aceitas e o provisionamento administrativo. */
 class ConfigTest {
     private final UserRepository repository = mock(UserRepository.class);
+    private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final AdminBootstrap bootstrap = new AdminBootstrap();
     private final DefaultApplicationArguments arguments = new DefaultApplicationArguments();
 
     @Test
-    void createsAClockForTheConfiguredZone() {
-        assertThat(new ApplicationConfig().studioClock("America/Sao_Paulo").getZone())
+    void createsAClockAndPasswordEncoder() {
+        var config = new ApplicationConfig();
+        assertThat(config.studioClock("America/Sao_Paulo").getZone())
                 .isEqualTo(ZoneId.of("America/Sao_Paulo"));
+        var encoded = config.passwordEncoder().encode("Senha123!");
+        assertThat(config.passwordEncoder().matches("Senha123!", encoded)).isTrue();
     }
 
     @Test
@@ -34,21 +39,26 @@ class ConfigTest {
         var cors = registry.configuration();
         assertThat(cors.getAllowedOrigins()).containsExactly("http://localhost:5173", "http://127.0.0.1:5173");
         assertThat(cors.getAllowedMethods()).contains("PATCH", "DELETE");
-        assertThat(cors.getAllowedHeaders()).contains("Content-Type", "X-User-Id");
+        assertThat(cors.getAllowedHeaders()).contains("Content-Type", "Accept", "X-User-Id");
     }
 
     @Test
     void createsTheConfiguredAdminOnceOrSkipsWhenEmailIsEmpty() throws Exception {
+        when(encoder.encode("Admin123!")).thenReturn("encoded-admin-pass");
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             var validator = factory.getValidator();
-            bootstrap.provisionAdmin(repository, validator, " ", "Admin").run(arguments);
+            bootstrap.provisionAdmin(repository, encoder, validator, " ", "Admin", "Admin123!", "").run(arguments);
             verifyNoInteractions(repository);
-            var runner = bootstrap.provisionAdmin(repository, validator, " ADMIN@EXAMPLE.TEST ", " Admin ");
+
+            var runner = bootstrap.provisionAdmin(repository, encoder, validator,
+                    " ADMIN@EXAMPLE.TEST ", " Admin ", "Admin123!", "55 (11) 99999-0000");
             runner.run(arguments);
             var captor = ArgumentCaptor.forClass(UserAccount.class);
             verify(repository).save(captor.capture());
             assertThat(captor.getValue().getEmail()).isEqualTo("admin@example.test");
             assertThat(captor.getValue().getName()).isEqualTo("Admin");
+            assertThat(captor.getValue().getPhone()).isEqualTo("+5511999990000");
+            assertThat(captor.getValue().getPasswordHash()).isEqualTo("encoded-admin-pass");
             assertThat(captor.getValue().getRole()).isEqualTo(UserRole.ADMIN);
 
             when(repository.findByEmail("admin@example.test")).thenReturn(Optional.of(captor.getValue()));
@@ -62,9 +72,13 @@ class ConfigTest {
         when(repository.findByEmail("user1@example.test")).thenReturn(Optional.of(account(1, UserRole.CLIENT)));
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             var validator = factory.getValidator();
-            assertThatThrownBy(() -> bootstrap.provisionAdmin(repository, validator, "invalid", "Admin").run(arguments))
+            assertThatThrownBy(() -> bootstrap.provisionAdmin(repository, encoder, validator, "invalid", "Admin", "Admin123!", "").run(arguments))
                     .isInstanceOf(IllegalStateException.class).hasMessageContaining("Invalid administrator");
-            assertThatThrownBy(() -> bootstrap.provisionAdmin(repository, validator, "user1@example.test", "Admin").run(arguments))
+            assertThatThrownBy(() -> bootstrap.provisionAdmin(repository, encoder, validator, "admin@example.test", "Admin", "short", "").run(arguments))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("Invalid administrator");
+            assertThatThrownBy(() -> bootstrap.provisionAdmin(repository, encoder, validator, "admin@example.test", "Admin", "Admin123!", "bad").run(arguments))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("Invalid administrator");
+            assertThatThrownBy(() -> bootstrap.provisionAdmin(repository, encoder, validator, "user1@example.test", "Admin", "Admin123!", "").run(arguments))
                     .isInstanceOf(IllegalStateException.class).hasMessageContaining("belongs to a client");
             verify(repository, never()).save(any());
         }

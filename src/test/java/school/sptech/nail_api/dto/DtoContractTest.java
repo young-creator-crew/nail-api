@@ -3,12 +3,16 @@ package school.sptech.nail_api.dto;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import school.sptech.nail_api.dto.appointment.*;
+import school.sptech.nail_api.dto.auth.LoginRequest;
+import school.sptech.nail_api.dto.finance.DashboardResponse;
 import school.sptech.nail_api.dto.finance.RevenueResponse;
 import school.sptech.nail_api.dto.service.*;
+import school.sptech.nail_api.dto.user.RegisterRequest;
 import school.sptech.nail_api.dto.user.UserResponse;
 import school.sptech.nail_api.entity.AppointmentStatus;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -56,8 +60,32 @@ class DtoContractTest {
     }
 
     @Test
+    void validatesRequiredAuthFieldsAndSerializesAuthAndDashboardContracts() {
+        var invalidRegister = new RegisterRequest("", "invalid", "123", "");
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var violations = factory.getValidator().validate(invalidRegister);
+            assertThat(violations).extracting(v -> v.getPropertyPath().toString())
+                    .containsExactlyInAnyOrder("name", "email", "password", "phone");
+        }
+
+        var login = json.readValue("{\"email\":\"maria@example.test\",\"password\":\"Senha123!\"}", LoginRequest.class);
+        assertThat(login.getEmail()).isEqualTo("maria@example.test");
+        assertThat(login.getPassword()).isEqualTo("Senha123!");
+
+        var photo = new ServicePhotoResponse("https://objectstorage.sa-saopaulo-1.oraclecloud.com/n/ns/b/bkt/o/services/1/a.png");
+        assertThat(json.valueToTree(photo).get("photoUrl").asString()).contains("/services/1/a.png");
+
+        var kpis = new DashboardResponse.Kpis(3, 1, PRICE, 1, 0, new BigDecimal("33.33"), PRICE);
+        var dash = new DashboardResponse("Admin", TODAY, TODAY, kpis, List.of(new DashboardResponse.DailyEntry(TODAY, 3, 1, 1)));
+        var dashNode = json.valueToTree(dash);
+        assertThat(dashNode.get("kpis").get("completedRevenue").decimalValue()).isEqualByComparingTo("150.00");
+        assertThat(dashNode.get("kpis").get("cancellationRate").decimalValue()).isEqualByComparingTo("33.33");
+        assertThat(dashNode.get("appointmentsByDay").get(0).get("cancelled").asLong()).isEqualTo(1L);
+    }
+
+    @Test
     void keepsExistingJsonFieldNamesAndDomainStatusValues() {
-        var profile = new UserResponse(1L, "Maria", "maria@example.test", null, "CLIENTE");
+        var profile = new UserResponse(1L, "Maria", "maria@example.test", "+5511999990000", "CLIENTE");
         assertThat(json.valueToTree(profile).get("userType").asString()).isEqualTo("CLIENTE");
         var revenue = new RevenueResponse(4L, 2L, "Manicure", NOW, PRICE);
         assertThat(json.valueToTree(revenue).get("id").asLong()).isEqualTo(4L);
